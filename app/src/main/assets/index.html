@@ -1,0 +1,2933 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#080C14">
+<title>人工扣數</title>
+<style>
+:root {
+  --bg: #080C14;
+  --card: #101726;
+  --card-2: #162033;
+  --border: #22304A;
+  --text: #F1F5F9;
+  --muted: #8FA1B8;
+  --green: #10B981;
+  --green-dim: rgba(16, 185, 129, 0.15);
+  --amber: #F59E0B;
+  --amber-dim: rgba(245, 158, 11, 0.16);
+  --red: #F43F5E;
+  --red-dim: rgba(244, 63, 94, 0.16);
+  --blue: #38BDF8;
+  --blue-dim: rgba(56, 189, 248, 0.14);
+  --purple: #A78BFA;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans HK", "PingFang HK", sans-serif;
+  font-size: 14px;
+  overscroll-behavior-y: none;
+}
+body {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: max(8px, env(safe-area-inset-top)) 10px max(18px, env(safe-area-inset-bottom));
+}
+button, input, select {
+  font-family: inherit;
+  color: inherit;
+}
+button { cursor: pointer; border: none; background: none; }
+.blur-num .amt { filter: blur(7px); user-select: none; }
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 2px 8px;
+}
+.app-title {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dot-live {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+}
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.chip-btn {
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip-btn:active { transform: scale(0.96); background: var(--card-2); }
+.swap-only { display: none; }
+
+/* Main Tabs */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--card);
+  padding: 4px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+.tab-btn {
+  padding: 8px 4px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+.tab-btn.active {
+  background: var(--card-2);
+  color: var(--text);
+  border: 1px solid #2F4366;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+}
+
+/* Panels */
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 11px 12px;
+  margin-bottom: 10px;
+}
+
+/* Cycle Strip */
+.cycle-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.cycle-nav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.nav-arrow {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.nav-arrow:disabled { opacity: 0.3; pointer-events: none; }
+.cycle-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--blue);
+}
+.cycle-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* Compact Hero Counter + Bar */
+.hero-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hero-left-label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.hero-balance {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.8px;
+  line-height: 1.1;
+  margin-top: 2px;
+}
+.keep-pill {
+  background: var(--green-dim);
+  border: 1px solid rgba(16,185,129,0.38);
+  color: #34D399;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bar-wrap { margin-top: 10px; }
+.bar-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  margin-bottom: 5px;
+}
+.floor-tag {
+  background: var(--red-dim);
+  border: 1px solid rgba(244,63,94,0.45);
+  color: #FDA4AF;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 11px;
+}
+.track {
+  position: relative;
+  height: 16px;
+  background: #0A0F1A;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+}
+.track-locked {
+  height: 100%;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(244,63,94,0.38),
+    rgba(244,63,94,0.38) 5px,
+    rgba(136,19,55,0.45) 5px,
+    rgba(136,19,55,0.45) 10px
+  );
+  border-right: 2px solid #FB7185;
+  flex-shrink: 0;
+}
+.track-usable-zone {
+  flex: 1;
+  height: 100%;
+  position: relative;
+  background: rgba(255,255,255,0.03);
+}
+.track-fill {
+  height: 100%;
+  border-radius: 0 999px 999px 0;
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+/* Fold 8 Dual-Column Grid */
+.fold-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 640px) {
+  body:not(.force-single) .fold-grid {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    align-items: start;
+  }
+  body:not(.force-single) .swap-only { display: inline-flex; }
+  body:not(.force-single).swap-cols .col-a { order: 2; }
+  body:not(.force-single).swap-cols .col-b { order: 1; }
+}
+
+/* Input Box */
+.input-row {
+  display: flex;
+  align-items: center;
+  background: #090E18;
+  border: 1.5px solid #2B3D5E;
+  border-radius: 11px;
+  padding: 4px 10px;
+}
+.input-row:focus-within { border-color: var(--green); }
+.currency-sym {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--muted);
+  margin-right: 6px;
+}
+.amt-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 23px;
+  font-weight: 800;
+  padding: 7px 0;
+  color: var(--text);
+}
+.memo-input {
+  width: 100%;
+  margin-top: 7px;
+  background: #090E18;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 13px;
+  outline: none;
+}
+.live-hint {
+  font-size: 12px;
+  margin: 6px 2px 8px;
+  min-height: 17px;
+  color: var(--muted);
+}
+.live-hint.danger { color: #FB7185; font-weight: 700; }
+.live-hint.ok { color: #34D399; font-weight: 600; }
+
+.btn-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.btn-deduct {
+  background: linear-gradient(135deg, #10B981, #059669);
+  color: #04130D;
+  font-size: 15px;
+  font-weight: 900;
+  padding: 12px;
+  border-radius: 10px;
+}
+.btn-deduct:active { transform: scale(0.98); }
+.btn-undo {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 12px 13px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Waterfall Breakdown */
+.wf-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  font-size: 13px;
+  gap: 6px;
+}
+.wf-row:last-child { border-bottom: none; }
+.wf-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.wf-val { font-weight: 700; white-space: nowrap; }
+.edit-hit {
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.04);
+}
+.edit-hit:active { background: rgba(255,255,255,0.12); }
+.status-pill {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.status-pill.wait { background: var(--amber-dim); color: #FBBF24; border: 1px solid rgba(245,158,11,0.35); }
+.status-pill.done { background: var(--green-dim); color: #34D399; border: 1px solid rgba(16,185,129,0.35); }
+
+/* Shake Animation */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+.shake-err {
+  animation: shake 0.36s ease;
+  border-color: var(--red) !important;
+}
+
+/* OT Tab */
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.field-lbl {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.inp {
+  width: 100%;
+  background: #090E18;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 9px;
+  font-size: 13.5px;
+  color: var(--text);
+  outline: none;
+}
+.inp:focus { border-color: var(--blue); }
+.day-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.day-badge.work { background: var(--card-2); color: var(--muted); }
+.day-badge.hol { background: var(--red-dim); color: #FDA4AF; border: 1px solid rgba(244,63,94,0.35); }
+.day-badge.wknd { background: var(--blue-dim); color: #7DD3FC; border: 1px solid rgba(56,189,248,0.35); }
+
+.quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.q-chip {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.btn-primary {
+  width: 100%;
+  background: linear-gradient(135deg, #38BDF8, #0284C7);
+  color: #04131D;
+  font-weight: 900;
+  font-size: 14px;
+  padding: 11px;
+  border-radius: 10px;
+  margin-top: 9px;
+}
+
+/* Tables */
+.subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.subtab {
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.subtab.active {
+  background: var(--blue-dim);
+  color: var(--blue);
+  border-color: rgba(56,189,248,0.45);
+}
+.tbl-wrap { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 700;
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+td {
+  padding: 8px 6px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  white-space: nowrap;
+}
+tr.row-click:active { background: rgba(255,255,255,0.06); }
+
+/* Backup Group Cards */
+.bk-group {
+  background: #0A0F1A;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 10px;
+  margin-bottom: 8px;
+}
+.bk-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.bk-title { font-weight: 800; font-size: 13px; }
+.bk-count { font-size: 11px; color: var(--muted); }
+.bk-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.bk-btn-exp {
+  background: var(--green-dim);
+  border: 1px solid rgba(16,185,129,0.4);
+  color: #34D399;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 7px 6px;
+  border-radius: 8px;
+  text-align: center;
+}
+.bk-btn-imp {
+  background: var(--blue-dim);
+  border: 1px solid rgba(56,189,248,0.4);
+  color: #7DD3FC;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 7px 6px;
+  border-radius: 8px;
+  text-align: center;
+}
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 6, 12, 0.82);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  z-index: 1000;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: 100%;
+  max-width: 450px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #11192A;
+  border: 1px solid #2E4166;
+  border-radius: 15px;
+  padding: 14px;
+  box-shadow: 0 18px 42px rgba(0,0,0,0.65);
+}
+.modal-box.danger-box {
+  border: 2px solid var(--red);
+  background: #1A0E17;
+}
+.modal-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.modal-title { font-size: 15.5px; font-weight: 800; }
+.close-x {
+  background: var(--card-2);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.btn-save {
+  flex: 1;
+  background: var(--green);
+  color: #04150E;
+  font-weight: 800;
+  padding: 10px;
+  border-radius: 9px;
+  font-size: 13.5px;
+}
+.btn-cancel {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  padding: 10px 13px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.btn-danger {
+  background: var(--red-dim);
+  border: 1px solid rgba(244,63,94,0.45);
+  color: #FDA4AF;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.toast {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1E293B;
+  border: 1px solid #38BDF8;
+  color: #F8FAFC;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  z-index: 2000;
+  display: none;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+</style>
+</head>
+<body>
+
+<!-- Hidden File Picker for Browser Fallback -->
+<input type="file" id="hiddenWebFileInput" accept=".csv,.xlsx,.json,text/csv,application/json" style="display:none" onchange="handleWebFilePicked(event)">
+
+<!-- Row 1: Header -->
+<div class="topbar">
+  <div class="app-title"><span class="dot-live"></span>人工扣數</div>
+  <div class="top-actions">
+    <button type="button" class="chip-btn" id="btnLayout" onclick="toggleLayoutMode()">📖 自動</button>
+    <button type="button" class="chip-btn swap-only" id="btnSwap" onclick="toggleSwapCols()">↔️</button>
+    <button type="button" class="chip-btn" id="btnBlur" onclick="toggleBlur()">👁️</button>
+    <button type="button" class="chip-btn" onclick="openBackupModal()">📊 備份</button>
+  </div>
+</div>
+
+<!-- Row 2: Main 3 Tabs -->
+<div class="tabs">
+  <button type="button" class="tab-btn active" id="tabBtn-card" onclick="switchTab('card')">💳 扣數</button>
+  <button type="button" class="tab-btn" id="tabBtn-ot" onclick="switchTab('ot')">🌙 OT</button>
+  <button type="button" class="tab-btn" id="tabBtn-sheet" onclick="switchTab('sheet')">📊 糧單</button>
+</div>
+
+<!-- ==================== TAB 1: CREDIT CARD COUNTER ==================== -->
+<div class="tab-pane active" id="pane-card">
+  <div class="cycle-bar">
+    <div class="cycle-nav">
+      <button type="button" class="nav-arrow" id="btnPrevCycle" onclick="stepCycle(-1)">◀</button>
+      <span class="cycle-title" id="lblActiveBill">2026-12 帳單</span>
+      <button type="button" class="nav-arrow" onclick="stepCycle(1)">▶</button>
+    </div>
+    <div class="cycle-meta">
+      <span id="lblCycleWindow">11/11–12/10</span>
+      <button type="button" class="chip-btn" id="btnCutDay" onclick="openCutDayModal()">10號結數 ✎</button>
+      <button type="button" class="chip-btn" style="color:#38BDF8;border-color:rgba(56,189,248,0.4);" onclick="rolloverNextBill()">結數轉下月 ➔</button>
+    </div>
+  </div>
+
+  <div class="card" id="heroCard">
+    <div class="hero-top">
+      <div>
+        <div class="hero-left-label">仲簽得 <span style="color:#64748B;">· 已簽 <span class="amt" id="lblSwipedTop">-$0</span></span></div>
+        <div class="hero-balance"><span class="amt edit-hit" id="lblRemaining" onclick="openOverrideBalanceModal()">$16,058.5 ✎</span></div>
+      </div>
+      <div class="keep-pill">🐷 預計 Keep <span class="amt" id="lblProjectedKeep">$19,058.5</span></div>
+    </div>
+
+    <div class="bar-wrap">
+      <div class="bar-labels">
+        <button type="button" class="floor-tag" onclick="openBottomLineModal()">🛑 底線 <span class="amt" id="lblFloorTag">$3,000</span> ✎</button>
+        <span style="color:var(--muted);" id="lblBarPct">可簽剩 100%</span>
+      </div>
+      <div class="track">
+        <div class="track-locked" id="barLocked" style="width:16%;"></div>
+        <div class="track-usable-zone">
+          <div class="track-fill" id="barFill" style="width:100%;background:linear-gradient(90deg,#10B981,#34D399);"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fold-grid">
+    <div class="card col-a" id="swipeInputCard">
+      <div class="input-row">
+        <span class="currency-sym">$</span>
+        <input type="text" inputmode="decimal" class="amt-input" id="inpSwipeAmt" placeholder="輸入簽帳銀碼..." oninput="updateLiveSwipeHint()" onkeydown="if(event.key==='Enter'){event.preventDefault();submitSwipe();}">
+      </div>
+      <input type="text" class="memo-input" id="inpSwipeMemo" placeholder="備註（選填）" onkeydown="if(event.key==='Enter'){event.preventDefault();submitSwipe();}">
+      <div class="live-hint" id="lblLiveHint">最多夠簽：$16,058.5</div>
+      <div class="btn-row">
+        <button type="button" class="btn-deduct" onclick="submitSwipe()">➖ 即刻扣數</button>
+        <button type="button" class="btn-undo" onclick="undoLastSwipe()">↩️ 復原</button>
+      </div>
+    </div>
+
+    <div class="card col-b">
+      <div class="wf-row">
+        <div class="wf-left">💰 總收入</div>
+        <div class="wf-val amt edit-hit" id="wfGross" onclick="openMonthIncomeEditor(state.activeBillMonth)">$27,430 ✎</div>
+      </div>
+      <div class="wf-row">
+        <div class="wf-left">🌙 計入今月 OT</div>
+        <div class="wf-val amt edit-hit" style="color:var(--blue);" id="wfOt" onclick="switchTab('ot')">+$0 ➔</div>
+      </div>
+      <div class="wf-row">
+        <div class="wf-left">🏦 MPF <span id="wfMpfRule" style="color:var(--muted);font-size:11.5px;">(5%)</span></div>
+        <div class="wf-val amt edit-hit" style="color:#FCA5A5;" id="wfMpf" onclick="openMpfModal()">-$1,371.5 ✎</div>
+      </div>
+      <div class="wf-row" style="border-bottom:1px dashed var(--border);">
+        <div class="wf-left" style="font-weight:700;">＝ 實收</div>
+        <div class="wf-val amt" id="wfNet">$26,058.5</div>
+      </div>
+      <div class="wf-row">
+        <div class="wf-left">
+          👩🏻‍🦳 阿媽家用
+          <button type="button" class="status-pill wait" id="btnMumStatus" onclick="toggleMumPaid()">⏳ 未過數</button>
+        </div>
+        <div class="wf-val amt edit-hit" style="color:#FCD34D;" id="wfMum" onclick="openMumModal()">-$7,000 ✎</div>
+      </div>
+      <div class="wf-row">
+        <div class="wf-left">
+          🛑 保底 Keep
+          <button type="button" class="status-pill wait" id="btnSaveStatus" onclick="toggleSaveDone()">⏳ 未儲起</button>
+        </div>
+        <div class="wf-val amt edit-hit" style="color:#34D399;" id="wfFloor" onclick="openBottomLineModal()">-$3,000 ✎</div>
+      </div>
+      <div class="wf-row">
+        <div class="wf-left">💳 已簽明細</div>
+        <div class="wf-val amt edit-hit" style="color:#FB7185;" id="wfSwipes" onclick="openSwipesListModal()">-$0 (0筆) ✎</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== TAB 2: OT TRACKER ==================== -->
+<div class="tab-pane" id="pane-ot">
+  <div class="cycle-bar">
+    <button type="button" class="chip-btn" id="btnWorkRule" onclick="openWorkRuleModal()">⚙️ 一至五 · 17:50收工 · 過20:00 +$120 ✎</button>
+    <button type="button" class="chip-btn" style="color:#FDA4AF;border-color:rgba(244,63,94,0.38);" onclick="openHolidayModal()">📅 香港紅日 (2025–2036)</button>
+  </div>
+
+  <div class="fold-grid">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+        <span class="day-badge work" id="lblOtDayBadge">平日返工</span>
+        <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="chkManualOffDay" onchange="onOtDateChange(false)"> 當放假返工
+        </label>
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <label class="field-lbl">日期</label>
+        <input type="date" class="inp" id="inpOtDate" onchange="onOtDateChange(true)">
+      </div>
+
+      <div class="form-grid-2">
+        <div>
+          <label class="field-lbl" style="display:flex;justify-content:space-between;">
+            <span>開始</span>
+            <button type="button" id="btnReset1750" onclick="resetWeekdayStart()" style="color:var(--blue);font-size:11px;font-weight:700;">設 17:50</button>
+          </label>
+          <input type="time" class="inp" id="inpOtStart" oninput="updateOtPreview()">
+        </div>
+        <div>
+          <label class="field-lbl">收工</label>
+          <input type="time" class="inp" id="inpOtEnd" value="20:15" oninput="updateOtPreview()">
+        </div>
+      </div>
+
+      <div class="quick-chips">
+        <button type="button" class="q-chip" onclick="setQuickEnd('18:30')">18:30</button>
+        <button type="button" class="q-chip" onclick="setQuickEnd('19:15')">19:15</button>
+        <button type="button" class="q-chip" onclick="setQuickEnd('20:05')">20:05</button>
+        <button type="button" class="q-chip" onclick="setQuickEnd('20:30')">20:30</button>
+        <button type="button" class="q-chip" onclick="setQuickEnd('21:15')">21:15</button>
+        <button type="button" class="q-chip" onclick="setQuickEnd('00:15')">00:15</button>
+      </div>
+
+      <input type="text" class="memo-input" id="inpOtMemo" placeholder="備註（選填）">
+      <div class="live-hint ok" id="lblOtCalcPreview" style="margin-top:7px;">時數 2h 25m · 過 20:00 自動 +$120</div>
+      <button type="button" class="btn-primary" id="btnAddOt" onclick="handleAddOt()">➕ 登記 OT</button>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+        <div class="subtabs" style="margin-bottom:0;">
+          <button type="button" class="subtab active" id="otFlt-all" onclick="setOtFilter('all')">全部</button>
+          <button type="button" class="subtab" id="otFlt-paid" onclick="setOtFilter('paid')">+$120</button>
+          <button type="button" class="subtab" id="otFlt-plain" onclick="setOtFilter('plain')">平時OT</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted);" id="lblOtSummary">共 0 筆</div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>時段 / 時數</th>
+              <th>津貼</th>
+              <th>計入糧期</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbOtList"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== TAB 3: SALARY & KEEP SHEET ==================== -->
+<div class="tab-pane" id="pane-sheet">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+    <div class="subtabs" id="contractSubtabs" style="margin-bottom:0;"></div>
+    <button type="button" class="chip-btn" style="color:var(--green);" onclick="openContractModal(null)">➕ 新合約</button>
+  </div>
+
+  <div class="card" id="contractHeaderCard" style="padding:9px 12px;"></div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+      <span style="font-weight:800;font-size:13.5px;" id="lblSheetTitle">糧單紀錄</span>
+      <div style="display:flex;gap:6px;" id="sheetActionBtns"></div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr id="trSheetHead"></tr>
+        </thead>
+        <tbody id="tbSheetBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Universal Modal Container -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box" id="modalBox">
+    <div class="modal-hdr">
+      <div class="modal-title" id="modalTitle">修改</div>
+      <button type="button" class="close-x" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toastMsg"></div>
+
+<script>
+/* =========================================================================
+   1. HONG KONG PUBLIC HOLIDAYS (2025–2036 Verified 12-Year Offline Table
+      + Automatic GovHK 1823 Official Gazette Sync + User Custom Holidays)
+   ========================================================================= */
+const HK_GENERAL_HOLIDAYS_2025_2036 = {
+  "2025-01-01":"元旦","2025-01-29":"年初一","2025-01-30":"年初二","2025-01-31":"年初三",
+  "2025-04-04":"清明節","2025-04-18":"耶穌受難節","2025-04-19":"受難節翌日","2025-04-21":"復活節星期一",
+  "2025-05-01":"勞動節","2025-05-05":"佛誕","2025-05-31":"端午節","2025-07-01":"特區成立紀念日",
+  "2025-10-01":"國慶日","2025-10-07":"中秋節翌日","2025-10-29":"重陽節","2025-12-25":"聖誕節","2025-12-26":"拆禮物日",
+  "2026-01-01":"元旦","2026-02-17":"年初一","2026-02-18":"年初二","2026-02-19":"年初三",
+  "2026-04-03":"耶穌受難節","2026-04-04":"受難節翌日","2026-04-06":"清明節翌日","2026-04-07":"復活節星期一補假",
+  "2026-05-01":"勞動節","2026-05-25":"佛誕翌日","2026-06-19":"端午節","2026-07-01":"特區成立紀念日",
+  "2026-09-26":"中秋節翌日","2026-10-01":"國慶日","2026-10-19":"重陽節翌日","2026-12-25":"聖誕節","2026-12-26":"拆禮物日",
+  "2027-01-01":"元旦","2027-02-06":"年初一","2027-02-08":"年初三","2027-02-09":"年初四補假",
+  "2027-03-26":"耶穌受難節","2027-03-27":"受難節翌日","2027-03-29":"復活節星期一","2027-04-05":"清明節",
+  "2027-05-01":"勞動節","2027-05-13":"佛誕","2027-06-09":"端午節","2027-07-01":"特區成立紀念日",
+  "2027-09-16":"中秋節翌日","2027-10-01":"國慶日","2027-10-08":"重陽節","2027-12-25":"聖誕節","2027-12-27":"聖誕節後第一個周日補假",
+  "2028-01-01":"元旦","2028-01-26":"年初一","2028-01-27":"年初二","2028-01-28":"年初三",
+  "2028-04-04":"清明節","2028-04-14":"耶穌受難節","2028-04-15":"受難節翌日","2028-04-17":"復活節星期一",
+  "2028-05-01":"勞動節","2028-05-02":"佛誕","2028-05-29":"端午節翌日","2028-07-01":"特區成立紀念日",
+  "2028-10-02":"國慶日翌日","2028-10-04":"中秋節翌日","2028-10-26":"重陽節","2028-12-25":"聖誕節","2028-12-26":"拆禮物日",
+  "2029-01-01":"元旦","2029-02-13":"年初一","2029-02-14":"年初二","2029-02-15":"年初三",
+  "2029-03-30":"耶穌受難節","2029-03-31":"受難節翌日","2029-04-02":"復活節星期一","2029-04-04":"清明節",
+  "2029-05-01":"勞動節","2029-05-21":"佛誕翌日","2029-06-16":"端午節","2029-07-02":"特區成立紀念日翌日",
+  "2029-09-24":"中秋節翌日","2029-10-01":"國慶日","2029-10-16":"重陽節","2029-12-25":"聖誕節","2029-12-26":"拆禮物日",
+  "2030-01-01":"元旦","2030-02-04":"年初二","2030-02-05":"年初三","2030-02-06":"年初四補假",
+  "2030-04-05":"清明節","2030-04-19":"耶穌受難節","2030-04-20":"受難節翌日","2030-04-22":"復活節星期一",
+  "2030-05-01":"勞動節","2030-05-09":"佛誕","2030-06-05":"端午節","2030-07-01":"特區成立紀念日",
+  "2030-09-13":"中秋節翌日","2030-10-01":"國慶日","2030-10-05":"重陽節","2030-12-25":"聖誕節","2030-12-26":"拆禮物日",
+  "2031-01-01":"元旦","2031-01-23":"年初一","2031-01-24":"年初二","2031-01-25":"年初三",
+  "2031-04-05":"清明節","2031-04-11":"耶穌受難節","2031-04-12":"受難節翌日","2031-04-14":"復活節星期一",
+  "2031-05-01":"勞動節","2031-05-28":"佛誕","2031-06-24":"端午節","2031-07-01":"特區成立紀念日",
+  "2031-10-01":"國慶日","2031-10-02":"中秋節翌日","2031-10-23":"重陽節","2031-12-25":"聖誕節","2031-12-26":"拆禮物日",
+  "2032-01-01":"元旦","2032-02-11":"年初一","2032-02-12":"年初二","2032-02-13":"年初三",
+  "2032-03-26":"耶穌受難節","2032-03-27":"受難節翌日","2032-03-29":"復活節星期一","2032-04-05":"清明節翌日",
+  "2032-05-01":"勞動節","2032-05-17":"佛誕翌日","2032-06-12":"端午節","2032-07-01":"特區成立紀念日",
+  "2032-09-20":"中秋節翌日","2032-10-01":"國慶日","2032-10-12":"重陽節","2032-12-25":"聖誕節","2032-12-27":"拆禮物日補假",
+  "2033-01-01":"元旦","2033-01-31":"年初一","2033-02-01":"年初二","2033-02-02":"年初三",
+  "2033-04-04":"清明節","2033-04-15":"耶穌受難節","2033-04-16":"受難節翌日","2033-04-18":"復活節星期一",
+  "2033-05-02":"勞動節翌日","2033-05-06":"佛誕","2033-06-01":"端午節","2033-07-01":"特區成立紀念日",
+  "2033-09-09":"中秋節翌日","2033-10-01":"國慶日","2033-10-31":"重陽節","2033-12-26":"聖誕節翌日","2033-12-27":"聖誕節補假",
+  "2034-01-02":"元旦翌日","2034-02-20":"年初二","2034-02-21":"年初三","2034-02-22":"年初四補假",
+  "2034-04-05":"清明節","2034-04-07":"耶穌受難節","2034-04-08":"受難節翌日","2034-04-10":"復活節星期一",
+  "2034-05-01":"勞動節","2034-05-25":"佛誕","2034-06-20":"端午節","2034-07-01":"特區成立紀念日",
+  "2034-09-28":"中秋節翌日","2034-10-02":"國慶日翌日","2034-10-20":"重陽節","2034-12-25":"聖誕節","2034-12-26":"拆禮物日",
+  "2035-01-01":"元旦","2035-02-08":"年初一","2035-02-09":"年初二","2035-02-10":"年初三",
+  "2035-03-23":"耶穌受難節","2035-03-24":"受難節翌日","2035-03-26":"復活節星期一","2035-04-05":"清明節",
+  "2035-05-01":"勞動節","2035-05-15":"佛誕","2035-06-11":"端午節翌日","2035-07-02":"特區成立紀念日翌日",
+  "2035-09-17":"中秋節翌日","2035-10-01":"國慶日","2035-10-09":"重陽節","2035-12-25":"聖誕節","2035-12-26":"拆禮物日",
+  "2036-01-01":"元旦","2036-01-28":"年初一","2036-01-29":"年初二","2036-01-30":"年初三",
+  "2036-04-04":"清明節","2036-04-11":"耶穌受難節","2036-04-12":"受難節翌日","2036-04-14":"復活節星期一",
+  "2036-05-01":"勞動節","2036-05-03":"佛誕","2036-05-30":"端午節","2036-07-01":"特區成立紀念日",
+  "2036-10-01":"國慶日","2036-10-06":"中秋節翌日","2036-10-27":"重陽節翌日","2036-12-25":"聖誕節","2036-12-26":"拆禮物日"
+};
+
+/* =========================================================================
+   2. DEFAULT STATE & NATIVE ANDROID STORAGE BRIDGE
+   ========================================================================= */
+const STORAGE_KEY = "salary_safe_fold8_app_v1";
+
+function getTodayStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function addMonths(ym, delta) {
+  const [y, m] = ym.split("-").map(Number);
+  const dt = new Date(y, m - 1 + delta, 1);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function daysInMonth(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(y, m, 0).getDate();
+}
+
+function computeAutoBillMonth(cutDay) {
+  const now = new Date();
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const m = now.getDate() > cutDay ? addMonths(ym, 1) : ym;
+  return m < "2026-12" ? "2026-12" : m;
+}
+
+function buildDefaultState() {
+  return {
+    layoutMode: "auto",
+    swapCols: false,
+    blurAmounts: false,
+    ccCutDay: 10,
+    activeBillMonth: computeAutoBillMonth(10),
+    activeTab: "card",
+    activeSheetSub: "c2",
+    showOldRows: false,
+    otFilter: "all",
+    workConfig: {
+      workDays: [1, 2, 3, 4, 5],
+      offTime: "17:50",
+      allowanceTime: "20:00",
+      allowanceAmt: 120
+    },
+    syncedHolidays: {},
+    customHolidays: {},
+    contracts: [
+      { id: "c1", name: "HKE (11/25-11/26)", startDate: "2025-11-13", endDate: "2026-11-12", baseSalary: 26500 },
+      { id: "c2", name: "HKE (11/26-11/27)", startDate: "2026-11-13", endDate: "2027-11-12", baseSalary: 27430 }
+    ],
+    rows: [
+      { id: "r_2511", contractId: "c1", monthKey: "2025-11", label: "2025-11", periodNote: "13–30/11", gross: 15900, mpfMode: "none", mpfCustom: 0, extraNet: 0, netOverride: null, pastNoTrack: true },
+      { id: "r_2512", contractId: "c1", monthKey: "2025-12", label: "2025-12", periodNote: "", gross: 26500, mpfMode: "none", mpfCustom: 0, extraNet: 0, netOverride: null, pastNoTrack: true },
+      { id: "r_2601", contractId: "c1", monthKey: "2026-01", label: "2026-01", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null, pastNoTrack: true },
+      { id: "r_2602", contractId: "c1", monthKey: "2026-02", label: "2026-02", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null, pastNoTrack: true },
+      { id: "r_2603", contractId: "c1", monthKey: "2026-03", label: "2026-03", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 114, netOverride: null, pastNoTrack: true },
+      { id: "r_2604", contractId: "c1", monthKey: "2026-04", label: "2026-04", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 451.5, netOverride: null, pastNoTrack: true },
+      { id: "r_2605", contractId: "c1", monthKey: "2026-05", label: "2026-05", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 114, netOverride: null, pastNoTrack: true },
+      { id: "r_2606", contractId: "c1", monthKey: "2026-06", label: "2026-06", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 228, netOverride: null, pastNoTrack: true },
+      { id: "r_2607", contractId: "c1", monthKey: "2026-07", label: "2026-07", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 114, netOverride: null, pastNoTrack: true },
+      { id: "r_2608", contractId: "c1", monthKey: "2026-08", label: "2026-08", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 114, netOverride: null, pastNoTrack: true },
+      { id: "r_2609", contractId: "c1", monthKey: "2026-09", label: "2026-09", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 342, netOverride: null, pastNoTrack: true },
+      { id: "r_2610", contractId: "c1", monthKey: "2026-10", label: "2026-10", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 114, netOverride: null, pastNoTrack: true },
+      { id: "r_2611_c1", contractId: "c1", monthKey: "2026-11", label: "2026-11 (舊約)", periodNote: "1–12/11 (12日)", gross: 10600, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null, splitDay: 13 },
+      { id: "r_grat_c1", contractId: "c1", monthKey: "", label: "End contract Gratuity", periodNote: "約滿酬金", gross: 0, mpfMode: "none", mpfCustom: 0, extraNet: 0, netOverride: null, isGratuity: true },
+      { id: "r_2611_c2", contractId: "c2", monthKey: "2026-11", label: "2026-11 (新約)", periodNote: "13–30/11 (18日)", gross: 16458, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null, splitDay: 13 },
+      { id: "r_2612_c2", contractId: "c2", monthKey: "2026-12", label: "2026-12", periodNote: "", gross: 27430, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null }
+    ],
+    monthMeta: {
+      "2026-11": { mumAmt: 7000, mumPaid: true, mumDate: "", floorAmt: 3000, saveDone: false, saveDate: "", settledKeepOverride: 0 },
+      "2026-12": { mumAmt: 7000, mumPaid: false, mumDate: "", floorAmt: 3000, saveDone: false, saveDate: "", settledKeepOverride: null }
+    },
+    swipes: [],
+    otLogs: []
+  };
+}
+
+let state = loadAppState();
+
+function loadAppState() {
+  let raw = "";
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.loadState === "function") {
+      raw = window.AndroidBridge.loadState() || "";
+    }
+  } catch (e) {}
+  if (!raw) {
+    try { raw = localStorage.getItem(STORAGE_KEY) || ""; } catch (e) {}
+  }
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      return Object.assign(buildDefaultState(), parsed);
+    } catch (e) {}
+  }
+  return buildDefaultState();
+}
+
+function saveAppState() {
+  const json = JSON.stringify(state);
+  try { localStorage.setItem(STORAGE_KEY, json); } catch (e) {}
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveState === "function") {
+      window.AndroidBridge.saveState(json);
+    }
+  } catch (e) {}
+}
+
+function haptic(mode) {
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.vibrate === "function") {
+      window.AndroidBridge.vibrate(mode || "tap");
+      return;
+    }
+    if (navigator.vibrate) {
+      navigator.vibrate(mode === "reject" ? [90, 60, 170] : 20);
+    }
+  } catch (e) {}
+}
+
+function playRejectTone() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.14].forEach(delay => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.value = 210;
+      gain.gain.setValueAtTime(0.12, ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.11);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + 0.12);
+    });
+  } catch (e) {}
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toastMsg");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 2300);
+}
+
+/* =========================================================================
+   3. FORMATTING & FINANCIAL CALCULATIONS
+   ========================================================================= */
+function fmtNum(n) {
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  const parts = Math.abs(v).toString().split(".");
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const s = parts.join(".");
+  return v < 0 ? `-$${s}` : `$${s}`;
+}
+
+function parseCleanNum(val) {
+  if (typeof val === "number") return val;
+  const cleaned = String(val || "").replace(/[^0-9.-]/g, "");
+  const n = parseFloat(cleaned);
+  return isNaN(n) ? 0 : n;
+}
+
+function ensureMonthExists(ym) {
+  if (!ym || ym < "2025-11") return;
+  if (!state.monthMeta[ym]) {
+    state.monthMeta[ym] = { mumAmt: 7000, mumPaid: false, mumDate: "", floorAmt: 3000, saveDone: false, saveDate: "", settledKeepOverride: null };
+  }
+  const existing = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
+  if (existing.length === 0) {
+    const lastContract = state.contracts[state.contracts.length - 1] || { id: "c2", baseSalary: 27430 };
+    state.rows.push({
+      id: "r_" + ym.replace("-", "") + "_" + Date.now(),
+      contractId: lastContract.id,
+      monthKey: ym,
+      label: ym,
+      periodNote: "",
+      gross: lastContract.baseSalary,
+      mpfMode: "pct5",
+      mpfCustom: 0,
+      extraNet: 0,
+      netOverride: null
+    });
+    saveAppState();
+  }
+}
+
+function calcRowFigures(row, dynamicOtGross) {
+  const grossTotal = (Number(row.gross) || 0) + (dynamicOtGross || 0);
+  let mpf = 0;
+  if (row.mpfMode === "pct5") mpf = Math.round(grossTotal * 0.05 * 100) / 100;
+  else if (row.mpfMode === "cap1500") mpf = grossTotal < 7100 ? 0 : Math.min(1500, Math.round(grossTotal * 0.05 * 100) / 100);
+  else if (row.mpfMode === "custom") mpf = Number(row.mpfCustom) || 0;
+  else mpf = 0;
+
+  const baseAfterMpf = Math.round((grossTotal - mpf + (Number(row.extraNet) || 0)) * 100) / 100;
+  const net = (row.netOverride !== null && row.netOverride !== undefined && row.netOverride !== "")
+    ? Number(row.netOverride)
+    : baseAfterMpf;
+  return { grossTotal, mpf, net };
+}
+
+function getOtGrossForMonth(ym) {
+  return state.otLogs
+    .filter(o => o.targetMonth === ym && o.allowance > 0)
+    .reduce((s, o) => s + Number(o.allowance), 0);
+}
+
+function getSwipesForMonth(ym) {
+  return state.swipes.filter(s => s.billMonth === ym);
+}
+
+function calcMonthSummary(ym) {
+  ensureMonthExists(ym);
+  const rows = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
+  const otGross = getOtGrossForMonth(ym);
+  let baseGrossSum = 0;
+  let mpfSum = 0;
+  let netSum = 0;
+
+  rows.forEach((r, idx) => {
+    const otShare = (idx === rows.length - 1) ? otGross : 0;
+    const f = calcRowFigures(r, otShare);
+    baseGrossSum += Number(r.gross) || 0;
+    mpfSum += f.mpf;
+    netSum += f.net;
+  });
+
+  const meta = state.monthMeta[ym] || { mumAmt: 7000, floorAmt: 3000 };
+  const swipes = getSwipesForMonth(ym);
+  const swipedTotal = Math.round(swipes.reduce((s, x) => s + (Number(x.amount) || 0), 0) * 100) / 100;
+  const poolAfterMum = Math.round((netSum - (Number(meta.mumAmt) || 0)) * 100) / 100;
+  const floorAmt = Number(meta.floorAmt) || 0;
+  const spendableCap = Math.round((poolAfterMum - floorAmt) * 100) / 100;
+  const remaining = Math.round((spendableCap - swipedTotal) * 100) / 100;
+  const projectedKeep = (meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined)
+    ? Number(meta.settledKeepOverride)
+    : Math.round((floorAmt + remaining) * 100) / 100;
+
+  return {
+    ym, rows, baseGrossSum, otGross, mpfSum: Math.round(mpfSum * 100) / 100,
+    netSum: Math.round(netSum * 100) / 100,
+    mumAmt: Number(meta.mumAmt) || 0,
+    floorAmt,
+    poolAfterMum,
+    spendableCap,
+    swipes,
+    swipedTotal,
+    remaining,
+    projectedKeep,
+    meta
+  };
+}
+
+/* =========================================================================
+   4. RENDER UI
+   ========================================================================= */
+function applyBodyFlags() {
+  document.body.classList.toggle("force-single", state.layoutMode === "single");
+  document.body.classList.toggle("swap-cols", !!state.swapCols);
+  document.body.classList.toggle("blur-num", !!state.blurAmounts);
+  document.getElementById("btnLayout").textContent = state.layoutMode === "single" ? "📱 單芒" : "📖 自動";
+}
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  ["card", "ot", "sheet"].forEach(t => {
+    document.getElementById("tabBtn-" + t).classList.toggle("active", t === tab);
+    document.getElementById("pane-" + t).classList.toggle("active", t === tab);
+  });
+  saveAppState();
+  renderAll();
+}
+
+function toggleLayoutMode() {
+  state.layoutMode = state.layoutMode === "single" ? "auto" : "single";
+  saveAppState();
+  applyBodyFlags();
+}
+
+function toggleSwapCols() {
+  state.swapCols = !state.swapCols;
+  saveAppState();
+  applyBodyFlags();
+}
+
+function toggleBlur() {
+  state.blurAmounts = !state.blurAmounts;
+  saveAppState();
+  applyBodyFlags();
+}
+
+function formatCycleRange(billYm, cutDay) {
+  const prevYm = addMonths(billYm, -1);
+  const [, pm] = prevYm.split("-").map(Number);
+  const [by, bm] = billYm.split("-").map(Number);
+  const startDay = cutDay + 1;
+  const now = new Date();
+  const cutDate = new Date(by, bm - 1, cutDay, 23, 59, 59);
+  const diffDays = Math.ceil((cutDate - now) / 86400000);
+  const suffix = (diffDays >= 0 && diffDays <= 31) ? ` · 離結數 ${diffDays} 日` : "";
+  return `${pm}/${startDay}–${bm}/${cutDay}${suffix}`;
+}
+
+function renderCardTab() {
+  if (state.activeBillMonth < "2026-12") state.activeBillMonth = "2026-12";
+  const sum = calcMonthSummary(state.activeBillMonth);
+
+  document.getElementById("lblActiveBill").textContent = `${sum.ym} 帳單`;
+  document.getElementById("btnPrevCycle").disabled = (sum.ym <= "2026-12");
+  document.getElementById("lblCycleWindow").textContent = formatCycleRange(sum.ym, state.ccCutDay);
+  document.getElementById("btnCutDay").textContent = `${state.ccCutDay}號結數 ✎`;
+
+  document.getElementById("lblSwipedTop").textContent = `-${fmtNum(sum.swipedTotal).replace("-", "")}`;
+  document.getElementById("lblRemaining").textContent = `${fmtNum(sum.remaining)} ✎`;
+  document.getElementById("lblProjectedKeep").textContent = fmtNum(sum.projectedKeep);
+  document.getElementById("lblFloorTag").textContent = fmtNum(sum.floorAmt);
+
+  const totalPool = Math.max(1, sum.poolAfterMum);
+  const lockPct = Math.min(65, Math.max(8, (sum.floorAmt / totalPool) * 100));
+  document.getElementById("barLocked").style.width = lockPct.toFixed(1) + "%";
+
+  const usablePct = sum.spendableCap > 0 ? Math.max(0, Math.min(100, (sum.remaining / sum.spendableCap) * 100)) : 0;
+  const fillEl = document.getElementById("barFill");
+  fillEl.style.width = usablePct.toFixed(1) + "%";
+  if (usablePct <= 15) {
+    fillEl.style.background = "linear-gradient(90deg,#F43F5E,#FB7185)";
+  } else if (usablePct <= 35) {
+    fillEl.style.background = "linear-gradient(90deg,#F59E0B,#FBBF24)";
+  } else {
+    fillEl.style.background = "linear-gradient(90deg,#10B981,#34D399)";
+  }
+  document.getElementById("lblBarPct").textContent = `可簽剩 ${Math.round(usablePct)}%`;
+
+  const isSplit = sum.rows.length > 1;
+  document.getElementById("wfGross").textContent = `${isSplit ? "🔀 " : ""}${fmtNum(sum.baseGrossSum)} ✎`;
+  document.getElementById("wfOt").textContent = `+${fmtNum(sum.otGross)} ➔`;
+
+  const primaryRow = sum.rows[sum.rows.length - 1];
+  const ruleMap = { pct5: "(5%)", cap1500: "(上限$1,500)", none: "(免MPF)", custom: "(自訂)" };
+  document.getElementById("wfMpfRule").textContent = primaryRow ? (ruleMap[primaryRow.mpfMode] || "(5%)") : "(5%)";
+  document.getElementById("wfMpf").textContent = `-${fmtNum(sum.mpfSum)} ✎`;
+  document.getElementById("wfNet").textContent = fmtNum(sum.netSum);
+
+  document.getElementById("wfMum").textContent = `-${fmtNum(sum.mumAmt)} ✎`;
+  const mumBtn = document.getElementById("btnMumStatus");
+  mumBtn.className = "status-pill " + (sum.meta.mumPaid ? "done" : "wait");
+  mumBtn.textContent = sum.meta.mumPaid ? `✅ 已過數${sum.meta.mumDate ? " · " + sum.meta.mumDate : ""}` : "⏳ 未過數";
+
+  document.getElementById("wfFloor").textContent = `-${fmtNum(sum.floorAmt)} ✎`;
+  const saveBtn = document.getElementById("btnSaveStatus");
+  saveBtn.className = "status-pill " + (sum.meta.saveDone ? "done" : "wait");
+  saveBtn.textContent = sum.meta.saveDone ? `✅ 已儲起${sum.meta.saveDate ? " · " + sum.meta.saveDate : ""}` : "⏳ 未儲起";
+
+  document.getElementById("wfSwipes").textContent = `-${fmtNum(sum.swipedTotal)} (${sum.swipes.length}筆) ✎`;
+  updateLiveSwipeHint();
+}
+
+function updateLiveSwipeHint() {
+  const sum = calcMonthSummary(state.activeBillMonth);
+  const raw = document.getElementById("inpSwipeAmt").value.trim();
+  const hint = document.getElementById("lblLiveHint");
+  if (!raw) {
+    hint.className = "live-hint";
+    hint.textContent = `最多夠簽：${fmtNum(Math.max(0, sum.remaining))}`;
+    return;
+  }
+  const val = parseCleanNum(raw);
+  if (val <= 0) {
+    hint.className = "live-hint";
+    hint.textContent = "請輸入大過 0 嘅銀碼";
+    return;
+  }
+  if (val > sum.remaining + 0.0001) {
+    const over = Math.round((val - Math.max(0, sum.remaining)) * 100) / 100;
+    hint.className = "live-hint danger";
+    hint.textContent = `🛑 超出底線 ${fmtNum(over)}！撳扣數會即刻攔截拒扣`;
+  } else {
+    const left = Math.round((sum.remaining - val) * 100) / 100;
+    hint.className = "live-hint ok";
+    hint.textContent = `扣後仲簽得：${fmtNum(left)} ✅`;
+  }
+}
+
+/* =========================================================================
+   5. CREDIT CARD SWIPE & HARD STOP REJECTION
+   ========================================================================= */
+function stepCycle(delta) {
+  const next = addMonths(state.activeBillMonth, delta);
+  if (next < "2026-12") return;
+  ensureMonthExists(next);
+  state.activeBillMonth = next;
+  saveAppState();
+  renderAll();
+}
+
+function rolloverNextBill() {
+  const next = addMonths(state.activeBillMonth, 1);
+  ensureMonthExists(next);
+  state.activeBillMonth = next;
+  saveAppState();
+  haptic("tap");
+  renderAll();
+  showToast(`已轉簽 ${next} 帳單`);
+}
+
+function submitSwipe() {
+  const amtInput = document.getElementById("inpSwipeAmt");
+  const memoInput = document.getElementById("inpSwipeMemo");
+  const amt = Math.round(parseCleanNum(amtInput.value) * 100) / 100;
+  if (amt <= 0) {
+    showToast("請先輸入銀碼");
+    amtInput.focus();
+    return;
+  }
+  const sum = calcMonthSummary(state.activeBillMonth);
+  const maxAllowed = Math.max(0, sum.remaining);
+
+  if (amt > maxAllowed + 0.0001) {
+    const diff = Math.round((amt - maxAllowed) * 100) / 100;
+    const card = document.getElementById("swipeInputCard");
+    card.classList.remove("shake-err");
+    void card.offsetWidth;
+    card.classList.add("shake-err");
+    haptic("reject");
+    playRejectTone();
+
+    openModal("🛑 拒絕扣數", `
+      <div style="font-size:13.5px;line-height:1.65;">
+        <div>你想扣減：<b style="color:#FDA4AF;">${fmtNum(amt)}</b></div>
+        <div>最多夠簽：<b style="color:#34D399;">${fmtNum(maxAllowed)}</b>（死守 ${fmtNum(sum.floorAmt)} 底線）</div>
+        <div>超出底線：<b style="color:#FB7185;">${fmtNum(diff)}</b></div>
+        <div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.13);color:#34D399;font-weight:700;font-size:12.5px;">
+          ✅ 已即時攔截，餘額一毫子都無扣到！
+        </div>
+      </div>
+      <div class="modal-actions" style="flex-direction:column;">
+        <button type="button" class="btn-save" onclick="closeModal()">👌 收到，唔扣住</button>
+        ${maxAllowed > 0 ? `<button type="button" class="btn-danger" onclick="confirmCapSwipe(${maxAllowed})">✂️ 只扣剩餘額 (${fmtNum(maxAllowed)})</button>` : ""}
+      </div>
+    `, true);
+    return;
+  }
+
+  recordSwipe(amt, memoInput.value.trim());
+  amtInput.value = "";
+  memoInput.value = "";
+  renderAll();
+}
+
+function confirmCapSwipe(capAmt) {
+  const memo = document.getElementById("inpSwipeMemo").value.trim();
+  recordSwipe(capAmt, memo ? `${memo} (扣盡上限)` : "扣盡上限");
+  document.getElementById("inpSwipeAmt").value = "";
+  document.getElementById("inpSwipeMemo").value = "";
+  closeModal();
+  renderAll();
+}
+
+function recordSwipe(amount, memo) {
+  state.swipes.unshift({
+    id: "sw_" + Date.now(),
+    billMonth: state.activeBillMonth,
+    amount,
+    memo: memo || "",
+    date: getTodayStr()
+  });
+  saveAppState();
+  haptic("tap");
+  showToast(`已扣 ${fmtNum(amount)}`);
+}
+
+function undoLastSwipe() {
+  const idx = state.swipes.findIndex(s => s.billMonth === state.activeBillMonth);
+  if (idx === -1) {
+    showToast("今期未有扣數紀錄");
+    return;
+  }
+  const removed = state.swipes.splice(idx, 1)[0];
+  saveAppState();
+  haptic("tap");
+  renderAll();
+  showToast(`已復原 ${fmtNum(removed.amount)}`);
+}
+
+function toggleMumPaid() {
+  ensureMonthExists(state.activeBillMonth);
+  const m = state.monthMeta[state.activeBillMonth];
+  m.mumPaid = !m.mumPaid;
+  if (m.mumPaid) {
+    const d = new Date();
+    m.mumDate = `${d.getMonth() + 1}/${d.getDate()}`;
+  } else {
+    m.mumDate = "";
+  }
+  saveAppState();
+  haptic("tap");
+  renderCardTab();
+}
+
+function toggleSaveDone() {
+  ensureMonthExists(state.activeBillMonth);
+  const m = state.monthMeta[state.activeBillMonth];
+  m.saveDone = !m.saveDone;
+  if (m.saveDone) {
+    const d = new Date();
+    m.saveDate = `${d.getMonth() + 1}/${d.getDate()}`;
+  } else {
+    m.saveDate = "";
+  }
+  saveAppState();
+  haptic("tap");
+  renderCardTab();
+}
+
+/* =========================================================================
+   6. TAB 2: OT LOGIC
+   ========================================================================= */
+function getHolidayName(dateStr) {
+  if (!dateStr) return null;
+  if (state.customHolidays && state.customHolidays[dateStr]) return state.customHolidays[dateStr];
+  if (state.syncedHolidays && state.syncedHolidays[dateStr]) return state.syncedHolidays[dateStr];
+  return HK_GENERAL_HOLIDAYS_2025_2036[dateStr] || null;
+}
+
+function getDayMeta(dateStr, manualOff) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const dow = dt.getDay();
+  const holName = getHolidayName(dateStr);
+  const isScheduledWork = state.workConfig.workDays.includes(dow);
+  const isNonWorkDay = !!manualOff || !!holName || !isScheduledWork;
+  return { dow, holName, isScheduledWork, isNonWorkDay };
+}
+
+function calcOtDuration(startStr, endStr, allowanceTimeStr, allowanceAmt) {
+  if (!startStr || !endStr) return { mins: 0, qualifies120: false, allowance: 0 };
+  const [sh, sm] = startStr.split(":").map(Number);
+  const [eh, em] = endStr.split(":").map(Number);
+  const [ah, am] = allowanceTimeStr.split(":").map(Number);
+  let startM = sh * 60 + sm;
+  let endM = eh * 60 + em;
+  const allowM = ah * 60 + am;
+  if (eh < 6 && startM >= 6 * 60) {
+    endM += 24 * 60;
+  } else if (endM < startM) {
+    endM += 24 * 60;
+  }
+  const mins = Math.max(0, endM - startM);
+  const qualifies120 = (eh < 6) || ((eh * 60 + em) >= allowM);
+  return {
+    mins,
+    qualifies120,
+    allowance: qualifies120 ? Number(allowanceAmt) : 0
+  };
+}
+
+function fmtMins(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
+
+function onOtDateChange(resetStart) {
+  const dateInput = document.getElementById("inpOtDate");
+  if (!dateInput.value) dateInput.value = getTodayStr();
+  const manualOff = document.getElementById("chkManualOffDay").checked;
+  const info = getDayMeta(dateInput.value, manualOff);
+  const badge = document.getElementById("lblOtDayBadge");
+  const startInp = document.getElementById("inpOtStart");
+  const resetBtn = document.getElementById("btnReset1750");
+
+  if (info.holName) {
+    badge.className = "day-badge hol";
+    badge.textContent = `🎌 紅日：${info.holName} · 1分鐘即計OT`;
+  } else if (info.isNonWorkDay) {
+    badge.className = "day-badge wknd";
+    badge.textContent = `🏖️ 放假日 · 1分鐘即計OT`;
+  } else {
+    badge.className = "day-badge work";
+    badge.textContent = `💼 平日返工 · ${state.workConfig.offTime} 起計`;
+  }
+
+  if (!info.isNonWorkDay) {
+    startInp.value = state.workConfig.offTime;
+    resetBtn.style.display = "inline";
+  } else {
+    if (resetStart !== false || startInp.value === state.workConfig.offTime || !startInp.value) {
+      startInp.value = "09:00";
+    }
+    resetBtn.style.display = "none";
+  }
+  updateOtPreview();
+}
+
+function resetWeekdayStart() {
+  document.getElementById("inpOtStart").value = state.workConfig.offTime;
+  updateOtPreview();
+}
+
+function setQuickEnd(t) {
+  document.getElementById("inpOtEnd").value = t;
+  updateOtPreview();
+}
+
+function updateOtPreview() {
+  const startStr = document.getElementById("inpOtStart").value;
+  const endStr = document.getElementById("inpOtEnd").value;
+  const res = calcOtDuration(startStr, endStr, state.workConfig.allowanceTime, state.workConfig.allowanceAmt);
+  const lbl = document.getElementById("lblOtCalcPreview");
+  const btn = document.getElementById("btnAddOt");
+
+  if (res.mins <= 0) {
+    lbl.className = "live-hint danger";
+    lbl.textContent = "收工時間需遲過開始時間";
+    btn.textContent = "➕ 登記 OT";
+    return;
+  }
+  if (res.qualifies120) {
+    lbl.className = "live-hint ok";
+    lbl.textContent = `OT ${fmtMins(res.mins)} (${startStr}–${endStr}) · 過 ${state.workConfig.allowanceTime} 自動 +${fmtNum(res.allowance)}`;
+    btn.textContent = `➕ 登記 OT (+${fmtNum(res.allowance)})`;
+  } else {
+    lbl.className = "live-hint";
+    lbl.textContent = `OT ${fmtMins(res.mins)} (${startStr}–${endStr}) · 未過 ${state.workConfig.allowanceTime} ($0 津貼)`;
+    btn.textContent = `📝 記低平時 OT`;
+  }
+}
+
+function handleAddOt() {
+  const dateStr = document.getElementById("inpOtDate").value || getTodayStr();
+  const startStr = document.getElementById("inpOtStart").value;
+  const endStr = document.getElementById("inpOtEnd").value;
+  const memo = document.getElementById("inpOtMemo").value.trim();
+  const res = calcOtDuration(startStr, endStr, state.workConfig.allowanceTime, state.workConfig.allowanceAmt);
+
+  if (res.mins <= 0) {
+    showToast("請檢查開始及收工時間");
+    return;
+  }
+
+  if (!res.qualifies120) {
+    saveOtRecord(dateStr, startStr, endStr, res.mins, 0, "", memo);
+    return;
+  }
+
+  const dateYm = dateStr.slice(0, 7);
+  const baseYm = dateYm < "2026-12" ? "2026-12" : dateYm;
+  const nextYm = addMonths(baseYm, 1);
+  const alreadyClaimed = state.otLogs.some(o => o.date === dateStr && o.allowance > 0);
+
+  openModal(`+$${state.workConfig.allowanceAmt} 計入邊個月？`, `
+    <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">
+      ${dateStr} · ${startStr}–${endStr} (${fmtMins(res.mins)})
+      ${alreadyClaimed ? `<div style="margin-top:6px;color:#FBBF24;font-weight:700;">⚠️ 當日已有 +$${state.workConfig.allowanceAmt} 紀錄</div>` : ""}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button type="button" class="btn-save" onclick="confirmOtMonth('${dateStr}','${startStr}','${endStr}',${res.mins},${res.allowance},'${baseYm}')">💰 計入 ${baseYm}</button>
+      <button type="button" class="btn-primary" style="margin-top:0;" onclick="confirmOtMonth('${dateStr}','${startStr}','${endStr}',${res.mins},${res.allowance},'${nextYm}')">📅 計入 ${nextYm}</button>
+      <button type="button" class="btn-cancel" onclick="confirmOtMonth('${dateStr}','${startStr}','${endStr}',${res.mins},0,'')">📝 只記時數 ($0)</button>
+    </div>
+  `);
+}
+
+function confirmOtMonth(dateStr, startStr, endStr, mins, allowance, targetMonth) {
+  const memo = document.getElementById("inpOtMemo").value.trim();
+  if (targetMonth) ensureMonthExists(targetMonth);
+  saveOtRecord(dateStr, startStr, endStr, mins, allowance, targetMonth, memo);
+  closeModal();
+}
+
+function saveOtRecord(dateStr, startStr, endStr, mins, allowance, targetMonth, memo) {
+  state.otLogs.unshift({
+    id: "ot_" + Date.now(),
+    date: dateStr,
+    start: startStr,
+    end: endStr,
+    mins,
+    allowance,
+    targetMonth: targetMonth || "",
+    memo: memo || ""
+  });
+  state.otLogs.sort((a, b) => b.date.localeCompare(a.date));
+  document.getElementById("inpOtMemo").value = "";
+  saveAppState();
+  haptic("tap");
+  renderAll();
+  showToast(allowance > 0 ? `已計入 ${targetMonth} (+${fmtNum(allowance)})` : "已記低 OT 時數");
+}
+
+function setOtFilter(flt) {
+  state.otFilter = flt;
+  ["all", "paid", "plain"].forEach(k => {
+    document.getElementById("otFlt-" + k).classList.toggle("active", k === flt);
+  });
+  renderOtTab();
+}
+
+function renderOtTab() {
+  const dayNames = ["日","一","二","三","四","五","六"];
+  const wStr = state.workConfig.workDays.length === 5 && state.workConfig.workDays.join("") === "12345"
+    ? "一至五"
+    : state.workConfig.workDays.map(d => dayNames[d]).join("");
+  document.getElementById("btnWorkRule").textContent = `⚙️ ${wStr} · ${state.workConfig.offTime}收工 · 過${state.workConfig.allowanceTime} +$${state.workConfig.allowanceAmt} ✎`;
+
+  const list = state.otLogs.filter(o => {
+    if (state.otFilter === "paid") return o.allowance > 0;
+    if (state.otFilter === "plain") return !o.allowance;
+    return true;
+  });
+
+  const totalMins = list.reduce((s, o) => s + (o.mins || 0), 0);
+  const totalAmt = list.reduce((s, o) => s + (o.allowance || 0), 0);
+  document.getElementById("lblOtSummary").textContent = `${list.length}筆 · 共 ${fmtMins(totalMins)} · +${fmtNum(totalAmt)}`;
+
+  const tb = document.getElementById("tbOtList");
+  if (list.length === 0) {
+    tb.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px;">暫無 OT 紀錄</td></tr>`;
+    return;
+  }
+  tb.innerHTML = list.map(o => {
+    const [y, m, d] = o.date.split("-").map(Number);
+    const dow = dayNames[new Date(y, m - 1, d).getDay()];
+    return `<tr class="row-click" onclick="openEditOtModal('${o.id}')">
+      <td>${o.date.slice(5)} (${dow})${o.memo ? `<div style="font-size:11px;color:var(--muted);">${escHtml(o.memo)}</div>` : ""}</td>
+      <td>${o.start}–${o.end}<div style="font-size:11px;color:var(--muted);">${fmtMins(o.mins)}</div></td>
+      <td class="amt" style="color:${o.allowance > 0 ? "var(--green)" : "var(--muted)"};font-weight:700;">${o.allowance > 0 ? "+" + fmtNum(o.allowance) : "$0"}</td>
+      <td>${o.targetMonth || "—"}</td>
+      <td style="text-align:right;color:var(--blue);">✎</td>
+    </tr>`;
+  }).join("");
+}
+
+/* =========================================================================
+   7. TAB 3: CONTRACTS & SALARY / KEEP SHEET
+   ========================================================================= */
+function renderSheetTab() {
+  const subWrap = document.getElementById("contractSubtabs");
+  const tabsHtml = state.contracts.map(c =>
+    `<button type="button" class="subtab ${state.activeSheetSub === c.id ? "active" : ""}" onclick="selectSheetSub('${c.id}')">${escHtml(c.name)}</button>`
+  ).join("") + `<button type="button" class="subtab ${state.activeSheetSub === "merged" ? "active" : ""}" onclick="selectSheetSub('merged')">🔗 合併總覽</button>`;
+  subWrap.innerHTML = tabsHtml;
+
+  const hdrCard = document.getElementById("contractHeaderCard");
+  const actBtns = document.getElementById("sheetActionBtns");
+  const trHead = document.getElementById("trSheetHead");
+  const tbBody = document.getElementById("tbSheetBody");
+
+  if (state.activeSheetSub === "merged") {
+    hdrCard.style.display = "none";
+    document.getElementById("lblSheetTitle").textContent = "按月合併糧單及 Keep";
+    actBtns.innerHTML = `<button type="button" class="chip-btn" onclick="toggleShowOldRows()">${state.showOldRows ? "🔼 收起舊紀錄" : "🔽 展開舊紀錄"}</button>`;
+    trHead.innerHTML = `<th>月份</th><th>實收</th><th>卡數</th><th>Keep</th><th></th>`;
+
+    const monthKeys = [...new Set(state.rows.filter(r => r.monthKey).map(r => r.monthKey))].sort();
+    const visibleMonths = state.showOldRows ? monthKeys : monthKeys.filter(m => m >= "2026-11");
+
+    tbBody.innerHTML = visibleMonths.map(ym => {
+      const isPast = ym <= "2026-10";
+      const sum = calcMonthSummary(ym);
+      const isSplit = sum.rows.length > 1;
+      const keepCell = isPast ? "—" : fmtNum(sum.projectedKeep);
+      const cardCell = isPast ? "—" : (ym === "2026-11" && sum.swipedTotal === 0 ? "—" : fmtNum(sum.swipedTotal));
+      const keepColor = isPast ? "var(--muted)" : (sum.projectedKeep > sum.floorAmt ? "var(--green)" : "var(--text)");
+      return `<tr class="row-click" onclick="openMonthIncomeEditor('${ym}')">
+        <td><b>${ym}</b> ${isSplit ? '<span style="color:var(--blue);font-size:11px;">🔀雙約</span>' : ""}</td>
+        <td class="amt">${fmtNum(sum.netSum)}</td>
+        <td class="amt" style="color:var(--muted);">${cardCell}</td>
+        <td class="amt" style="color:${keepColor};font-weight:700;">${keepCell}</td>
+        <td style="color:var(--blue);">✎</td>
+      </tr>`;
+    }).join("");
+    return;
+  }
+
+  const contract = state.contracts.find(c => c.id === state.activeSheetSub) || state.contracts[0];
+  state.activeSheetSub = contract.id;
+  hdrCard.style.display = "block";
+  hdrCard.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+      <div>
+        <div style="font-weight:800;font-size:14px;">${escHtml(contract.name)}</div>
+        <div style="font-size:12px;color:var(--muted);">${contract.startDate} 至 ${contract.endDate} · 月薪 <span class="amt">${fmtNum(contract.baseSalary)}</span></div>
+      </div>
+      <button type="button" class="chip-btn" onclick="openContractModal('${contract.id}')">✎ 改合約</button>
+    </div>
+  `;
+
+  document.getElementById("lblSheetTitle").textContent = "糧單明細";
+  const hasOld = state.rows.some(r => r.contractId === contract.id && r.monthKey && r.monthKey <= "2026-10");
+  actBtns.innerHTML = `
+    ${hasOld ? `<button type="button" class="chip-btn" onclick="toggleShowOldRows()">${state.showOldRows ? "🔼 收起舊月" : "🔽 展開舊月"}</button>` : ""}
+    <button type="button" class="chip-btn" style="color:var(--blue);" onclick="openRowEditor(null,'${contract.id}')">➕ 新增行</button>
+  `;
+  trHead.innerHTML = `<th>項目</th><th>總收入</th><th>實收</th><th>Extra/OT</th><th>Keep</th><th></th>`;
+
+  let cRows = state.rows.filter(r => r.contractId === contract.id);
+  if (!state.showOldRows) {
+    cRows = cRows.filter(r => !r.monthKey || r.monthKey >= "2026-11");
+  }
+
+  tbBody.innerHTML = cRows.map(r => {
+    const siblings = r.monthKey ? state.rows.filter(x => x.monthKey === r.monthKey && !x.isGratuity) : [];
+    const isSplit = siblings.length > 1;
+    const isLastSibling = !r.monthKey || siblings[siblings.length - 1]?.id === r.id;
+    const otGross = (r.monthKey && isLastSibling) ? getOtGrossForMonth(r.monthKey) : 0;
+    const fig = calcRowFigures(r, otGross);
+    const extraDisplay = (Number(r.extraNet) || 0) + Math.round(otGross * (r.mpfMode === "none" ? 1 : 0.95) * 100) / 100;
+
+    let keepStr = "—";
+    if (r.isGratuity) {
+      keepStr = fig.net > 0 ? fmtNum(fig.net) : "—";
+    } else if (r.monthKey >= "2026-11" && !r.pastNoTrack) {
+      const mSum = calcMonthSummary(r.monthKey);
+      keepStr = isSplit ? (isLastSibling ? fmtNum(mSum.projectedKeep) : "↑合併") : fmtNum(mSum.projectedKeep);
+    }
+
+    const clickAction = isSplit ? `openSplitMonthModal('${r.monthKey}')` : `openRowEditor('${r.id}','${contract.id}')`;
+    return `<tr class="row-click" onclick="${clickAction}">
+      <td>
+        <b>${escHtml(r.label)}</b>
+        ${r.periodNote ? `<div style="font-size:11px;color:var(--muted);">${escHtml(r.periodNote)}</div>` : ""}
+      </td>
+      <td class="amt">${fmtNum(fig.grossTotal)}</td>
+      <td class="amt" style="font-weight:700;">${fmtNum(fig.net)}</td>
+      <td class="amt" style="color:var(--blue);">${r.mpfMode === "none" && !r.isGratuity && extraDisplay === 0 ? "No MPF" : fmtNum(extraDisplay)}</td>
+      <td class="amt" style="color:${keepStr.startsWith("$") && keepStr !== "$0" ? "var(--green)" : "var(--muted)"};font-weight:700;">${keepStr}</td>
+      <td style="color:var(--blue);">${isSplit ? "🔀" : "✎"}</td>
+    </tr>`;
+  }).join("");
+}
+
+function selectSheetSub(id) {
+  state.activeSheetSub = id;
+  saveAppState();
+  renderSheetTab();
+}
+
+function toggleShowOldRows() {
+  state.showOldRows = !state.showOldRows;
+  saveAppState();
+  renderSheetTab();
+}
+
+/* =========================================================================
+   8. EXCEL (.xlsx) & SEPARATED CSV BACKUP / RESTORE ENGINE
+   ========================================================================= */
+function csvCell(val) {
+  const s = (val === null || val === undefined) ? "" : String(val);
+  if (s.includes(",") || s.includes('"') || s.includes("\n") || s.includes("\r")) {
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  return s;
+}
+
+function matrixToCsvBom(matrix) {
+  return "\uFEFF" + matrix.map(row => row.map(csvCell).join(",")).join("\r\n");
+}
+
+function parseCsvMatrix(text) {
+  const clean = String(text || "").replace(/^\uFEFF/, "");
+  const rows = [];
+  let row = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (clean[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cur += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(cur);
+        cur = "";
+      } else if (ch === "\n") {
+        row.push(cur);
+        if (row.some(c => c.trim() !== "")) rows.push(row);
+        row = [];
+        cur = "";
+      } else if (ch !== "\r") {
+        cur += ch;
+      }
+    }
+  }
+  row.push(cur);
+  if (row.some(c => c.trim() !== "")) rows.push(row);
+  return rows;
+}
+
+function buildSalaryMatrix() {
+  const header = [
+    "合約名稱", "合約開始", "合約結束", "合約月薪",
+    "月份", "項目名稱", "時段備註", "總收入Gross",
+    "MPF模式", "自訂MPF", "ExtraPay實袋", "實收覆寫",
+    "阿媽家用", "保底Keep", "實儲Keep覆寫", "是否酬金"
+  ];
+  const out = [header];
+  state.rows.forEach(r => {
+    const c = state.contracts.find(x => x.id === r.contractId) || { name: "HKE", startDate: "", endDate: "", baseSalary: 27430 };
+    const meta = (r.monthKey && state.monthMeta[r.monthKey]) ? state.monthMeta[r.monthKey] : {};
+    out.push([
+      c.name,
+      c.startDate || "",
+      c.endDate || "",
+      c.baseSalary || 0,
+      r.monthKey || "",
+      r.label || "",
+      r.periodNote || "",
+      r.gross || 0,
+      r.mpfMode || "pct5",
+      r.mpfCustom || 0,
+      r.extraNet || 0,
+      (r.netOverride !== null && r.netOverride !== undefined) ? r.netOverride : "",
+      (r.monthKey && !r.pastNoTrack) ? (meta.mumAmt ?? 7000) : "",
+      (r.monthKey && !r.pastNoTrack) ? (meta.floorAmt ?? 3000) : "",
+      (meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined) ? meta.settledKeepOverride : "",
+      r.isGratuity ? "是" : "否"
+    ]);
+  });
+  return out;
+}
+
+function buildOtMatrix() {
+  const dayNames = ["日","一","二","三","四","五","六"];
+  const header = ["日期", "星期", "開始時間", "收工時間", "OT分鐘", "津貼金額", "計入糧期", "備註"];
+  const out = [header];
+  state.otLogs.forEach(o => {
+    let dow = "";
+    if (o.date && o.date.includes("-")) {
+      const [y, m, d] = o.date.split("-").map(Number);
+      dow = dayNames[new Date(y, m - 1, d).getDay()] || "";
+    }
+    out.push([
+      o.date || "",
+      dow,
+      o.start || "",
+      o.end || "",
+      o.mins || 0,
+      o.allowance || 0,
+      o.targetMonth || "",
+      o.memo || ""
+    ]);
+  });
+  return out;
+}
+
+function buildCardMatrix() {
+  const header = ["帳單月份", "簽帳日期", "金額", "備註"];
+  const out = [header];
+  state.swipes.forEach(s => {
+    out.push([
+      s.billMonth || "",
+      s.date || "",
+      s.amount || 0,
+      s.memo || ""
+    ]);
+  });
+  return out;
+}
+
+function buildSettingsMatrix() {
+  const header = ["類型", "項目或日期", "數值或名稱"];
+  const out = [
+    header,
+    ["設定", "結數日", state.ccCutDay],
+    ["設定", "固定工作日", state.workConfig.workDays.join("|")],
+    ["設定", "平日收工時間", state.workConfig.offTime],
+    ["設定", "津貼觸發時間", state.workConfig.allowanceTime],
+    ["設定", "每日OT津貼", state.workConfig.allowanceAmt]
+  ];
+  Object.entries(state.customHolidays || {}).forEach(([dt, name]) => {
+    out.push(["自訂紅日", dt, name]);
+  });
+  return out;
+}
+
+function applySalaryMatrix(matrix) {
+  if (!matrix || matrix.length < 2) return 0;
+  const newContracts = [];
+  const newRows = [];
+  const newMeta = Object.assign({}, state.monthMeta);
+  let count = 0;
+
+  for (let i = 1; i < matrix.length; i++) {
+    const row = matrix[i];
+    if (!row || row.length < 6) continue;
+    const cName = String(row[0] || "").trim() || "HKE 合約";
+    const cStart = String(row[1] || "").trim();
+    const cEnd = String(row[2] || "").trim();
+    const cBase = parseCleanNum(row[3]) || 27430;
+    const monthKey = String(row[4] || "").trim();
+    const label = String(row[5] || "").trim() || monthKey || "項目";
+    const periodNote = String(row[6] || "").trim();
+    const gross = parseCleanNum(row[7]);
+    const mpfModeRaw = String(row[8] || "pct5").trim();
+    const mpfMode = ["pct5", "cap1500", "none", "custom"].includes(mpfModeRaw) ? mpfModeRaw : "pct5";
+    const mpfCustom = parseCleanNum(row[9]);
+    const extraNet = parseCleanNum(row[10]);
+    const netOvRaw = String(row[11] || "").trim();
+    const netOverride = netOvRaw === "" ? null : parseCleanNum(netOvRaw);
+    const mumRaw = String(row[12] || "").trim();
+    const floorRaw = String(row[13] || "").trim();
+    const keepOvRaw = String(row[14] || "").trim();
+    const isGrat = String(row[15] || "").trim() === "是" || !monthKey;
+
+    let contract = newContracts.find(c => c.name === cName);
+    if (!contract) {
+      const existing = state.contracts.find(c => c.name === cName);
+      contract = {
+        id: existing ? existing.id : ("c_" + (newContracts.length + 1) + "_" + Date.now()),
+        name: cName,
+        startDate: cStart || (existing ? existing.startDate : "2026-11-13"),
+        endDate: cEnd || (existing ? existing.endDate : "2027-11-12"),
+        baseSalary: cBase
+      };
+      newContracts.push(contract);
+    }
+
+    const isPastNoTrack = !!(monthKey && monthKey <= "2026-10");
+    newRows.push({
+      id: "r_imp_" + i + "_" + Date.now(),
+      contractId: contract.id,
+      monthKey: isGrat ? "" : monthKey,
+      label,
+      periodNote,
+      gross,
+      mpfMode,
+      mpfCustom,
+      extraNet,
+      netOverride,
+      pastNoTrack: isPastNoTrack,
+      isGratuity: isGrat
+    });
+
+    if (monthKey && !isGrat && !isPastNoTrack) {
+      if (!newMeta[monthKey]) {
+        newMeta[monthKey] = { mumAmt: 7000, mumPaid: false, mumDate: "", floorAmt: 3000, saveDone: false, saveDate: "", settledKeepOverride: null };
+      }
+      if (mumRaw !== "") newMeta[monthKey].mumAmt = parseCleanNum(mumRaw);
+      if (floorRaw !== "") newMeta[monthKey].floorAmt = parseCleanNum(floorRaw);
+      newMeta[monthKey].settledKeepOverride = keepOvRaw === "" ? null : parseCleanNum(keepOvRaw);
+    }
+    count++;
+  }
+
+  if (count > 0) {
+    state.contracts = newContracts;
+    state.rows = newRows;
+    state.monthMeta = newMeta;
+    if (!state.contracts.some(c => c.id === state.activeSheetSub) && state.activeSheetSub !== "merged") {
+      state.activeSheetSub = state.contracts[state.contracts.length - 1].id;
+    }
+  }
+  return count;
+}
+
+function applyOtMatrix(matrix) {
+  if (!matrix || matrix.length < 1) return 0;
+  const imported = [];
+  for (let i = 1; i < matrix.length; i++) {
+    const row = matrix[i];
+    if (!row || !String(row[0] || "").trim()) continue;
+    const date = String(row[0] || "").trim();
+    const start = String(row[2] || "17:50").trim();
+    const end = String(row[3] || "20:00").trim();
+    const calc = calcOtDuration(start, end, state.workConfig.allowanceTime, state.workConfig.allowanceAmt);
+    const mins = parseCleanNum(row[4]) || calc.mins;
+    const allowance = parseCleanNum(row[5]);
+    const targetMonth = String(row[6] || "").trim();
+    const memo = String(row[7] || "").trim();
+    if (targetMonth) ensureMonthExists(targetMonth);
+    imported.push({
+      id: "ot_imp_" + i + "_" + Date.now(),
+      date,
+      start,
+      end,
+      mins,
+      allowance,
+      targetMonth: allowance > 0 ? targetMonth : "",
+      memo
+    });
+  }
+  imported.sort((a, b) => b.date.localeCompare(a.date));
+  state.otLogs = imported;
+  return imported.length;
+}
+
+function applyCardMatrix(matrix) {
+  if (!matrix || matrix.length < 1) return 0;
+  const imported = [];
+  for (let i = 1; i < matrix.length; i++) {
+    const row = matrix[i];
+    if (!row || !String(row[0] || "").trim()) continue;
+    const billMonth = String(row[0] || "").trim();
+    const date = String(row[1] || getTodayStr()).trim();
+    const amount = parseCleanNum(row[2]);
+    const memo = String(row[3] || "").trim();
+    if (amount === 0) continue;
+    ensureMonthExists(billMonth);
+    imported.push({
+      id: "sw_imp_" + i + "_" + Date.now(),
+      billMonth,
+      date,
+      amount,
+      memo
+    });
+  }
+  state.swipes = imported;
+  return imported.length;
+}
+
+function applySettingsMatrix(matrix) {
+  if (!matrix || matrix.length < 2) return 0;
+  let count = 0;
+  const newHolidays = {};
+  for (let i = 1; i < matrix.length; i++) {
+    const row = matrix[i];
+    if (!row || row.length < 3) continue;
+    const kind = String(row[0] || "").trim();
+    const key = String(row[1] || "").trim();
+    const val = String(row[2] || "").trim();
+    if (kind === "設定") {
+      if (key === "結數日") state.ccCutDay = Math.min(28, Math.max(1, Math.round(parseCleanNum(val) || 10)));
+      else if (key === "固定工作日") state.workConfig.workDays = val.split("|").map(Number).filter(n => !isNaN(n));
+      else if (key === "平日收工時間" && val) state.workConfig.offTime = val;
+      else if (key === "津貼觸發時間" && val) state.workConfig.allowanceTime = val;
+      else if (key === "每日OT津貼") state.workConfig.allowanceAmt = parseCleanNum(val) || 120;
+      count++;
+    } else if (kind === "自訂紅日" && key) {
+      newHolidays[key] = val || "特別假";
+      count++;
+    }
+  }
+  state.customHolidays = newHolidays;
+  return count;
+}
+
+function exportGroupCsv(groupKey) {
+  const today = getTodayStr();
+  let csv = "";
+  let fname = "";
+  if (groupKey === "salary") {
+    csv = matrixToCsvBom(buildSalaryMatrix());
+    fname = `salary-backup-${today}.csv`;
+  } else if (groupKey === "ot") {
+    csv = matrixToCsvBom(buildOtMatrix());
+    fname = `ot-backup-${today}.csv`;
+  } else if (groupKey === "card") {
+    csv = matrixToCsvBom(buildCardMatrix());
+    fname = `card-backup-${today}.csv`;
+  } else {
+    csv = matrixToCsvBom(buildSettingsMatrix());
+    fname = `settings-backup-${today}.csv`;
+  }
+
+  if (window.AndroidBridge && typeof window.AndroidBridge.exportCsvGroup === "function") {
+    window.AndroidBridge.exportCsvGroup(csv, fname);
+    return;
+  }
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fname;
+  a.click();
+  showToast(`已下載 ${fname}`);
+}
+
+function exportAllXlsx() {
+  const today = getTodayStr();
+  const fname = `SalarySafe-${today}.xlsx`;
+  if (window.AndroidBridge && typeof window.AndroidBridge.exportExcelXlsx === "function") {
+    const payload = JSON.stringify({
+      salary: buildSalaryMatrix(),
+      ot: buildOtMatrix(),
+      card: buildCardMatrix()
+    });
+    window.AndroidBridge.exportExcelXlsx(payload, fname);
+    return;
+  }
+  showToast("請用 Android App 一鍵匯出三合一 .xlsx（網頁版請用上方分組 CSV）");
+}
+
+function triggerImportGroup(groupKey) {
+  if (window.AndroidBridge && typeof window.AndroidBridge.requestImportGroup === "function") {
+    window.AndroidBridge.requestImportGroup(groupKey);
+    return;
+  }
+  window._webPendingImportGroup = groupKey;
+  const inp = document.getElementById("hiddenWebFileInput");
+  inp.value = "";
+  inp.click();
+}
+
+function handleWebFilePicked(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    window.onNativeGroupFileImported(
+      window._webPendingImportGroup || "salary",
+      JSON.stringify({ format: "text", content: reader.result })
+    );
+  };
+  reader.readAsText(file, "UTF-8");
+}
+
+window.onNativeGroupFileImported = function(groupKey, payloadJson) {
+  try {
+    const pkg = JSON.parse(payloadJson);
+    if (pkg.format === "xlsx" && pkg.sheets) {
+      let msgParts = [];
+      const sSheet = pkg.sheets["Salary_糧單"] || pkg.sheets["Salary"] || pkg.sheets["Sheet1"];
+      const oSheet = pkg.sheets["OT_紀錄"] || pkg.sheets["OT"] || pkg.sheets["Sheet2"];
+      const cSheet = pkg.sheets["Card_卡數"] || pkg.sheets["Card"] || pkg.sheets["Sheet3"];
+      if (sSheet && sSheet.length > 1) msgParts.push(`糧單 ${applySalaryMatrix(sSheet)} 行`);
+      if (oSheet && oSheet.length >= 1) msgParts.push(`OT ${applyOtMatrix(oSheet)} 筆`);
+      if (cSheet && cSheet.length >= 1) msgParts.push(`卡數 ${applyCardMatrix(cSheet)} 筆`);
+      saveAppState();
+      onOtDateChange(false);
+      closeModal();
+      renderAll();
+      showToast(`✅ Excel 匯入成功：${msgParts.join(" · ") || "已更新"}`);
+      return;
+    }
+
+    const text = String(pkg.content || "").trim();
+    if (groupKey === "json" || text.startsWith("{")) {
+      const parsed = JSON.parse(text);
+      if (parsed && Array.isArray(parsed.rows)) {
+        state = Object.assign(buildDefaultState(), parsed);
+        saveAppState();
+        onOtDateChange(false);
+        closeModal();
+        renderAll();
+        showToast("✅ 已還原全機備份");
+      }
+      return;
+    }
+
+    const matrix = parseCsvMatrix(text);
+    let updated = 0;
+    let label = "";
+    if (groupKey === "salary") {
+      updated = applySalaryMatrix(matrix);
+      label = `糧單及合約 (${updated} 行)`;
+    } else if (groupKey === "ot") {
+      updated = applyOtMatrix(matrix);
+      label = `OT 紀錄 (${updated} 筆)`;
+    } else if (groupKey === "card") {
+      updated = applyCardMatrix(matrix);
+      label = `卡數明細 (${updated} 筆)`;
+    } else if (groupKey === "settings") {
+      updated = applySettingsMatrix(matrix);
+      label = `設定及紅日 (${updated} 項)`;
+    }
+    saveAppState();
+    onOtDateChange(false);
+    closeModal();
+    renderAll();
+    showToast(`✅ 已從 CSV 匯入：${label}`);
+  } catch (e) {
+    showToast("檔案格式不符，請檢查 CSV 欄位");
+  }
+};
+
+function openBackupModal() {
+  const isNative = !!(window.AndroidBridge && typeof window.AndroidBridge.exportExcelXlsx === "function");
+  const jsonStr = JSON.stringify(state);
+
+  openModal("📊 Excel / CSV 分組備份及還原", `
+    <div style="font-size:12px;color:var(--muted);margin-bottom:9px;line-height:1.5;">
+      所有 CSV 均採用 <b>UTF-8 BOM</b> 編碼，可直接用手機 <b>Excel / Google Sheets</b> 打開修改後再匯入更新。
+    </div>
+
+    ${isNative ? `
+      <div class="bk-group" style="border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.06);">
+        <div class="bk-hdr">
+          <span class="bk-title" style="color:#34D399;">📗 三合一 Excel 活頁簿 (.xlsx)</span>
+          <span class="bk-count">含 Salary + OT + Card 分頁</span>
+        </div>
+        <div class="bk-btns">
+          <button type="button" class="bk-btn-exp" onclick="exportAllXlsx()">📤 匯出 .xlsx</button>
+          <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('xlsx')">📥 匯入 .xlsx</button>
+        </div>
+      </div>
+    ` : ""}
+
+    <div class="bk-group">
+      <div class="bk-hdr">
+        <span class="bk-title">💰 糧單及合約 (Salary)</span>
+        <span class="bk-count">${state.contracts.length} 份約 · ${state.rows.length} 行</span>
+      </div>
+      <div class="bk-btns">
+        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('salary')">📤 匯出 Salary CSV</button>
+        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('salary')">📥 匯入 Salary CSV</button>
+      </div>
+    </div>
+
+    <div class="bk-group">
+      <div class="bk-hdr">
+        <span class="bk-title">🌙 OT 紀錄 (OT)</span>
+        <span class="bk-count">共 ${state.otLogs.length} 筆</span>
+      </div>
+      <div class="bk-btns">
+        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('ot')">📤 匯出 OT CSV</button>
+        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('ot')">📥 匯入 OT CSV</button>
+      </div>
+    </div>
+
+    <div class="bk-group">
+      <div class="bk-hdr">
+        <span class="bk-title">💳 信用卡簽帳 (Card)</span>
+        <span class="bk-count">共 ${state.swipes.length} 筆</span>
+      </div>
+      <div class="bk-btns">
+        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('card')">📤 匯出 Card CSV</button>
+        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('card')">📥 匯入 Card CSV</button>
+      </div>
+    </div>
+
+    <div class="bk-group">
+      <div class="bk-hdr">
+        <span class="bk-title">⚙️ 規則及自訂紅日 (Settings)</span>
+        <span class="bk-count">${state.ccCutDay}號結數 · ${Object.keys(state.customHolidays || {}).length} 自訂假</span>
+      </div>
+      <div class="bk-btns">
+        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('settings')">📤 匯出設定 CSV</button>
+        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('settings')">📥 匯入設定 CSV</button>
+      </div>
+    </div>
+
+    <details style="margin-top:8px;">
+      <summary style="font-size:12px;color:var(--muted);cursor:pointer;">進階：全機 JSON 備份碼</summary>
+      <div style="margin-top:6px;">
+        <textarea class="inp" id="mBackupTxt" rows="3" style="font-size:11px;font-family:monospace;">${escHtml(jsonStr)}</textarea>
+        <div class="modal-actions" style="margin-top:6px;">
+          <button type="button" class="btn-cancel" onclick="copyBackupText()">📋 複製</button>
+          <button type="button" class="btn-save" onclick="importBackupFromText()">📥 貼上還原</button>
+        </div>
+      </div>
+    </details>
+  `);
+}
+
+function copyBackupText() {
+  const el = document.getElementById("mBackupTxt");
+  el.select();
+  navigator.clipboard?.writeText(el.value);
+  showToast("已複製備份碼");
+}
+
+function importBackupFromText() {
+  window.onNativeGroupFileImported("json", JSON.stringify({ format: "text", content: document.getElementById("mBackupTxt").value.trim() }));
+}
+
+/* =========================================================================
+   9. FOCUSED POP-UP MODALS
+   ========================================================================= */
+function openModal(title, html, isDanger) {
+  document.getElementById("modalTitle").textContent = title;
+  document.getElementById("modalBody").innerHTML = html;
+  const box = document.getElementById("modalBox");
+  box.classList.toggle("danger-box", !!isDanger);
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function closeModal() {
+  document.getElementById("modalBackdrop").classList.remove("open");
+}
+
+function escHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function openCutDayModal() {
+  openModal("信用卡結數日", `
+    <label class="field-lbl">每月幾號結數 (1–28)</label>
+    <input type="text" inputmode="numeric" class="inp" id="mCutDay" value="${state.ccCutDay}">
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      <button type="button" class="btn-save" onclick="saveCutDay()">💾 儲存</button>
+    </div>
+  `);
+}
+
+function saveCutDay() {
+  const d = Math.min(28, Math.max(1, Math.round(parseCleanNum(document.getElementById("mCutDay").value))));
+  state.ccCutDay = d;
+  saveAppState();
+  closeModal();
+  renderAll();
+  showToast(`已設為每月 ${d} 號結數`);
+}
+
+function openBottomLineModal() {
+  const ym = state.activeBillMonth;
+  ensureMonthExists(ym);
+  const cur = state.monthMeta[ym].floorAmt;
+  openModal("每月保底 Keep 底線", `
+    <label class="field-lbl">${ym} 保底儲錢底線 ($)</label>
+    <input type="text" inputmode="decimal" class="inp" id="mFloorAmt" value="${cur}">
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      <button type="button" class="btn-save" onclick="saveBottomLine()">💾 儲存</button>
+    </div>
+  `);
+}
+
+function saveBottomLine() {
+  const v = Math.max(0, parseCleanNum(document.getElementById("mFloorAmt").value));
+  state.monthMeta[state.activeBillMonth].floorAmt = v;
+  saveAppState();
+  closeModal();
+  renderAll();
+  showToast("已更新底線");
+}
+
+function openMumModal() {
+  const ym = state.activeBillMonth;
+  ensureMonthExists(ym);
+  const cur = state.monthMeta[ym].mumAmt;
+  openModal("阿媽家用", `
+    <label class="field-lbl">${ym} 預扣家用金額 ($)</label>
+    <input type="text" inputmode="decimal" class="inp" id="mMumAmt" value="${cur}">
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      <button type="button" class="btn-save" onclick="saveMumAmt()">💾 儲存</button>
+    </div>
+  `);
+}
+
+function saveMumAmt() {
+  const v = Math.max(0, parseCleanNum(document.getElementById("mMumAmt").value));
+  state.monthMeta[state.activeBillMonth].mumAmt = v;
+  saveAppState();
+  closeModal();
+  renderAll();
+  showToast("已更新家用");
+}
+
+function openMpfModal() {
+  const rows = state.rows.filter(r => r.monthKey === state.activeBillMonth && !r.isGratuity);
+  const r = rows[rows.length - 1];
+  if (!r) return;
+  openModal(`${state.activeBillMonth} MPF 設定`, `
+    <label class="field-lbl">計算方式</label>
+    <select class="inp" id="mMpfMode" onchange="document.getElementById('mMpfCustomWrap').style.display=this.value==='custom'?'block':'none'">
+      <option value="pct5" ${r.mpfMode === "pct5" ? "selected" : ""}>總收入 × 5%</option>
+      <option value="cap1500" ${r.mpfMode === "cap1500" ? "selected" : ""}>香港法定上限 $1,500</option>
+      <option value="none" ${r.mpfMode === "none" ? "selected" : ""}>免供 MPF ($0)</option>
+      <option value="custom" ${r.mpfMode === "custom" ? "selected" : ""}>自訂固定金額</option>
+    </select>
+    <div id="mMpfCustomWrap" style="margin-top:8px;display:${r.mpfMode === "custom" ? "block" : "none"};">
+      <label class="field-lbl">自訂 MPF 金額 ($)</label>
+      <input type="text" inputmode="decimal" class="inp" id="mMpfCustom" value="${r.mpfCustom || 0}">
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      <button type="button" class="btn-save" onclick="saveMpfRule('${r.id}')">💾 儲存</button>
+    </div>
+  `);
+}
+
+function saveMpfRule(rowId) {
+  const r = state.rows.find(x => x.id === rowId);
+  if (!r) return;
+  r.mpfMode = document.getElementById("mMpfMode").value;
+  r.mpfCustom = Math.max(0, parseCleanNum(document.getElementById("mMpfCustom").value));
+  saveAppState();
+  closeModal();
+  renderAll();
+  showToast("已更新 MPF");
+}
+
+function openOverrideBalanceModal() {
+  const sum = calcMonthSummary(state.activeBillMonth);
+  openModal("直接指定仲簽得餘額", `
+    <label class="field-lbl">設定目前仲簽得 ($)</label>
+    <input type="text" inputmode="decimal" class="inp" id="mTargetRem" value="${sum.remaining}">
+    <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">系統會自動新增一筆調整差額，保底 ${fmtNum(sum.floorAmt)} 維持不變。</div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      <button type="button" class="btn-save" onclick="applyOverrideBalance()">⚡ 套用</button>
+    </div>
+  `);
+}
+
+function applyOverrideBalance() {
+  const target = parseCleanNum(document.getElementById("mTargetRem").value);
+  if (target < 0) {
+    showToast("唔可以低過 $0（會穿儲錢底線）");
+    return;
+  }
+  const sum = calcMonthSummary(state.activeBillMonth);
+  const deltaSwipe = Math.round((sum.remaining - target) * 100) / 100;
+  if (Math.abs(deltaSwipe) > 0.001) {
+    state.swipes.unshift({
+      id: "sw_adj_" + Date.now(),
+      billMonth: state.activeBillMonth,
+      amount: deltaSwipe,
+      memo: "手動調整餘額",
+      date: getTodayStr()
+    });
+    saveAppState();
+  }
+  closeModal();
+  renderAll();
+  showToast("已更新仲簽得餘額");
+}
+
+function openSwipesListModal() {
+  const ym = state.activeBillMonth;
+  const list = getSwipesForMonth(ym);
+  const nextYm = addMonths(ym, 1);
+  const rowsHtml = list.length === 0
+    ? `<div style="text-align:center;color:var(--muted);padding:16px;">今期未有簽帳紀錄</div>`
+    : list.map(s => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);gap:6px;">
+        <div>
+          <div style="font-weight:700;">${fmtNum(s.amount)} <span style="font-weight:400;color:var(--muted);font-size:12px;">${escHtml(s.memo)}</span></div>
+          <div style="font-size:11px;color:var(--muted);">${s.date}</div>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="chip-btn" onclick="moveSwipeMonth('${s.id}','${nextYm}')">↪️ ${nextYm.slice(5)}月</button>
+          <button type="button" class="chip-btn" style="color:#FDA4AF;" onclick="deleteSwipe('${s.id}')">🗑️</button>
+        </div>
+      </div>
+    `).join("");
+
+  openModal(`${ym} 已簽明細`, `
+    <div style="max-height:55vh;overflow-y:auto;">${rowsHtml}</div>
+    <div class="modal-actions">
+      <button type="button" class="btn-save" onclick="closeModal()">完成</button>
+    </div>
+  `);
+}
+
+function moveSwipeMonth(id, targetYm) {
+  const s = state.swipes.find(x => x.id === id);
+  if (!s) return;
+  ensureMonthExists(targetYm);
+  s.billMonth = targetYm;
+  saveAppState();
+  openSwipesListModal();
+  renderAll();
+  showToast(`已搬去 ${targetYm}`);
+}
+
+function deleteSwipe(id) {
+  state.swipes = state.swipes.filter(x => x.id !== id);
+  saveAppState();
+  openSwipesListModal();
+  renderAll();
+}
+
+function openMonthIncomeEditor(ym) {
+  const rows = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
+  if (rows.length > 1) {
+    openSplitMonthModal(ym);
+  } else if (rows.length === 1) {
+    openRowEditor(rows[0].id, rows[0].contractId);
+  }
+}
+
+function openSplitMonthModal(ym) {
+  const rows = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
+  if (rows.length < 2) return openMonthIncomeEditor(ym);
+  const rOld = rows[0];
+  const rNew = rows[1];
+  const cOld = state.contracts.find(c => c.id === rOld.contractId) || state.contracts[0];
+  const cNew = state.contracts.find(c => c.id === rNew.contractId) || state.contracts[1] || cOld;
+  const totalDays = daysInMonth(ym);
+  const splitDay = rNew.splitDay || 13;
+  const meta = state.monthMeta[ym] || { mumAmt: 7000, settledKeepOverride: null };
+
+  openModal(`🔀 ${ym} 跨合約一齊改`, `
+    <div class="form-grid-2" style="margin-bottom:8px;">
+      <div>
+        <label class="field-lbl">新約生效日 (1–${totalDays})</label>
+        <input type="text" inputmode="numeric" class="inp" id="spDay" value="${splitDay}" oninput="previewSplitCalc('${ym}')">
+      </div>
+      <div>
+        <label class="field-lbl">全月實際 Keep 覆寫 (留空自動)</label>
+        <input type="text" inputmode="decimal" class="inp" id="spKeepOv" value="${meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined ? meta.settledKeepOverride : ""}" placeholder="例如 0">
+      </div>
+    </div>
+    <div class="form-grid-2" style="margin-bottom:8px;">
+      <div>
+        <label class="field-lbl">舊約全月月薪 (${escHtml(cOld.name)})</label>
+        <input type="text" inputmode="decimal" class="inp" id="spOldBase" value="${cOld.baseSalary}" oninput="previewSplitCalc('${ym}')">
+      </div>
+      <div>
+        <label class="field-lbl">新約全月月薪 (${escHtml(cNew.name)})</label>
+        <input type="text" inputmode="decimal" class="inp" id="spNewBase" value="${cNew.baseSalary}" oninput="previewSplitCalc('${ym}')">
+      </div>
+    </div>
+    <div id="spPreviewBox" style="padding:9px;border-radius:9px;background:#090E18;border:1px solid var(--border);font-size:12.5px;line-height:1.6;"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      <button type="button" class="btn-save" onclick="saveSplitMonth('${ym}','${rOld.id}','${rNew.id}')">💾 一鍵分拆儲存</button>
+    </div>
+  `);
+  previewSplitCalc(ym);
+}
+
+function previewSplitCalc(ym) {
+  const totalDays = daysInMonth(ym);
+  const sDay = Math.min(totalDays, Math.max(2, Math.round(parseCleanNum(document.getElementById("spDay").value) || 13)));
+  const oldDays = sDay - 1;
+  const newDays = totalDays - oldDays;
+  const oldBase = parseCleanNum(document.getElementById("spOldBase").value);
+  const newBase = parseCleanNum(document.getElementById("spNewBase").value);
+  const oldGross = Math.round((oldBase * oldDays / totalDays) * 100) / 100;
+  const newGross = Math.round((newBase * newDays / totalDays) * 100) / 100;
+  const oldNet = Math.round(oldGross * 0.95 * 100) / 100;
+  const newNet = Math.round(newGross * 0.95 * 100) / 100;
+  const m = Number(ym.split("-")[1]);
+
+  document.getElementById("spPreviewBox").innerHTML = `
+    <div>📄 舊約 (1–${oldDays}/${m} · ${oldDays}日)：Gross <b>${fmtNum(oldGross)}</b> ➔ 實收 <b>${fmtNum(oldNet)}</b></div>
+    <div>📄 新約 (${sDay}–${totalDays}/${m} · ${newDays}日)：Gross <b>${fmtNum(newGross)}</b> ➔ 實收 <b>${fmtNum(newNet)}</b></div>
+    <div style="margin-top:4px;color:var(--green);font-weight:700;">＝ 全月合併實收：${fmtNum(oldNet + newNet)}</div>
+  `;
+}
+
+function saveSplitMonth(ym, oldId, newId) {
+  const totalDays = daysInMonth(ym);
+  const sDay = Math.min(totalDays, Math.max(2, Math.round(parseCleanNum(document.getElementById("spDay").value) || 13)));
+  const oldDays = sDay - 1;
+  const newDays = totalDays - oldDays;
+  const oldBase = parseCleanNum(document.getElementById("spOldBase").value);
+  const newBase = parseCleanNum(document.getElementById("spNewBase").value);
+  const m = Number(ym.split("-")[1]);
+
+  const rOld = state.rows.find(x => x.id === oldId);
+  const rNew = state.rows.find(x => x.id === newId);
+  if (rOld && rNew) {
+    rOld.gross = Math.round((oldBase * oldDays / totalDays) * 100) / 100;
+    rOld.periodNote = `1–${oldDays}/${m} (${oldDays}日)`;
+    rOld.splitDay = sDay;
+
+    rNew.gross = Math.round((newBase * newDays / totalDays) * 100) / 100;
+    rNew.periodNote = `${sDay}–${totalDays}/${m} (${newDays}日)`;
+    rNew.splitDay = sDay;
+  }
+  ensureMonthExists(ym);
+  const keepRaw = document.getElementById("spKeepOv").value.trim();
+  state.monthMeta[ym].settledKeepOverride = keepRaw === "" ? null : parseCleanNum(keepRaw);
+
+  saveAppState();
+  closeModal();
+  renderAll();
+  showToast("已自動分拆並更新兩份合約");
+}
+
+function openContractModal(contractId) {
+  const c = contractId ? state.contracts.find(x => x.id === contractId) : null;
+  openModal(c ? "修改合約" : "新增合約", `
+    <div style="margin-bottom:8px;">
+      <label class="field-lbl">合約名稱</label>
+      <input type="text" class="inp" id="mcName" value="${escHtml(c ? c.name : "HKE 新合約")}">
+    </div>
+    <div class="form-grid-2" style="margin-bottom:8px;">
+      <div>
+        <label class="field-lbl">開始日期</label>
+        <input type="date" class="inp" id="mcStart" value="${c ? c.startDate : "2027-11-13"}">
+      </div>
+      <div>
+        <label class="field-lbl">結束日期</label>
+        <input type="date" class="inp" id="mcEnd" value="${c ? c.endDate : "2028-11-12"}">
+      </div>
+    </div>
+    <div>
+      <label class="field-lbl">合約全月月薪 ($)</label>
+      <input type="text" inputmode="decimal" class="inp" id="mcBase" value="${c ? c.baseSalary : 27430}">
+    </div>
+    <div class="modal-actions">
+      ${c && state.contracts.length > 1 ? `<button type="button" class="btn-danger" onclick="deleteContract('${c.id}')">🗑️</button>` : ""}
+      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      <button type="button" class="btn-save" onclick="saveContract('${c ? c.id : ""}')">💾 儲存</button>
+    </div>
+  `);
+}
+
+function saveContract(id) {
+  const name = document.getElementById("mcName").value.trim() || "合約";
+  const startDate = document.getElementById("mcStart").value;
+  const endDate = document.getElementById("mcEnd").value;
+  const baseSalary = Math.max(0, parseCleanNum(document.getElementById("mcBase").value));
+  if (id) {
+    const c = state.contracts.find(x => x.id === id);
+    if (c) Object.assign(c, { name, startDate, endDate, baseSalary });
+  } else {
+    const newId = "c_" + Date.now();
+    state.contracts.push({ id: newId, name, startDate, endDate, baseSalary });
+    state.activeSheetSub = newId;
+  }
+  saveAppState();
+  closeModal();
+  renderAll();
+  showToast("已儲存合約");
+}
+
+function deleteContract(id) {
+  state.contracts = state.contracts.filter(c => c.id !== id);
+  state.rows = state.rows.filter(r => r.contractId !== id);
+  state.activeSheetSub = state.contracts[0].id;
+  saveAppState();
+  closeModal();
+  renderAll();
+}
+
+function openRowEditor(rowId, contractId) {
+  const contract = state.contracts.find(c => c.id === contractId) || state.contracts[0];
+  const r = rowId ? state.rows.find(x => x.id === rowId) : null;
+  const ym = r ? r.monthKey : addMonths(state.activeBillMonth, 1);
+
+  openModal(r ? `修改 ${r.label}` : "新增糧單行", `
+    <div class="form-grid-2" style="margin-bottom:8px;">
+      <div>
+        <label class="field-lbl">項目名稱</label>
+        <input type="text" class="inp" id="mrLabel" value="${escHtml(r ? r.label : ym)}">
+      </div>
+      <div>
+        <label class="field-lbl">歸屬月份 (YYYY-MM，酬金留空)</label>
+        <input type="text" class="inp" id="mrYm" value="${escHtml(r ? r.monthKey : ym)}" placeholder="2026-12">
+      </div>
+    </div>
+    <div class="form-grid-2" style="margin-bottom:8px;">
+      <div>
+        <label class="field-lbl">底薪 / 金額 Gross ($)</label>
+        <input type="text" inputmode="decimal" class="inp" id="mrGross" value="${r ? r.gross : contract.baseSalary}">
+      </div>
+      <div>
+        <label class="field-lbl">MPF 規則</label>
+        <select class="inp" id="mrMpf">
+          <option value="pct5" ${(!r || r.mpfMode === "pct5") ? "selected" : ""}>5% MPF</option>
+          <option value="cap1500" ${r?.mpfMode === "cap1500" ? "selected" : ""}>上限 $1,500</option>
+          <option value="none" ${r?.mpfMode === "none" ? "selected" : ""}>No MPF</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid-2" style="margin-bottom:8px;">
+      <div>
+        <label class="field-lbl">Extra Pay 實袋 ($)</label>
+        <input type="text" inputmode="decimal" class="inp" id="mrExtra" value="${r ? r.extraNet : 0}">
+      </div>
+      <div>
+        <label class="field-lbl">時段備註</label>
+        <input type="text" class="inp" id="mrNote" value="${escHtml(r ? r.periodNote : "")}">
+      </div>
+    </div>
+    <div class="modal-actions">
+      ${r ? `<button type="button" class="btn-danger" onclick="deleteRow('${r.id}')">🗑️</button>` : ""}
+      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      <button type="button" class="btn-save" onclick="saveRowEditor('${r ? r.id : ""}','${contract.id}')">💾 儲存</button>
+    </div>
+  `);
+}
+
+function saveRowEditor(rowId, contractId) {
+  const label = document.getElementById("mrLabel").value.trim() || "項目";
+  const monthKey = document.getElementById("mrYm").value.trim();
+  const gross = parseCleanNum(document.getElementById("mrGross").value);
+  const mpfMode = document.getElementById("mrMpf").value;
+  const extraNet = parseCleanNum(document.getElementById("mrExtra").value);
+  const periodNote = document.getElementById("mrNote").value.trim();
+
+  if (monthKey) ensureMonthExists(monthKey);
+  if (rowId) {
+    const r = state.rows.find(x => x.id === rowId);
+    if (r) Object.assign(r, { label, monthKey, gross, mpfMode, extraNet, periodNote, isGratuity: !monthKey });
+  } else {
+    state.rows.push({
+      id: "r_" + Date.now(),
+      contractId,
+      monthKey,
+      label,
+      periodNote,
+      gross,
+      mpfMode,
+      mpfCustom: 0,
+      extraNet,
+      netOverride: null,
+      isGratuity: !monthKey
+    });
+  }
+  saveAppState();
+  closeModal();
+  renderAll();
+  showToast("已儲存糧單行");
+}
+
+function deleteRow(rowId) {
+  state.rows = state.rows.filter(r => r.id !== rowId);
+  saveAppState();
+  closeModal();
+  renderAll();
+}
+
+function openWorkRuleModal() {
+  const days = [
+    { d: 1, n: "一" }, { d: 2, n: "二" }, { d: 3, n: "三" },
+    { d: 4, n: "四" }, { d: 5, n: "五" }, { d: 6, n: "六" }, { d: 0, n: "日" }
+  ];
+  openModal("返工及 OT 設定", `
+    <label class="field-lbl">固定工作日</label>
+    <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+      ${days.map(x => `<label style="background:var(--card-2);border:1px solid var(--border);padding:6px 10px;border-radius:8px;display:flex;align-items:center;gap:4px;">
+        <input type="checkbox" class="wk-chk" value="${x.d}" ${state.workConfig.workDays.includes(x.d) ? "checked" : ""}> ${x.n}
+      </label>`).join("")}
+    </div>
+    <div class="form-grid-2" style="margin-bottom:8px;">
+      <div>
+        <label class="field-lbl">平日收工時間</label>
+        <input type="time" class="inp" id="mwOff" value="${state.workConfig.offTime}">
+      </div>
+      <div>
+        <label class="field-lbl">津貼觸發時間</label>
+        <input type="time" class="inp" id="mwAllowTime" value="${state.workConfig.allowanceTime}">
+      </div>
+    </div>
+    <div>
+      <label class="field-lbl">過鐘每日津貼 ($)</label>
+      <input type="text" inputmode="decimal" class="inp" id="mwAllowAmt" value="${state.workConfig.allowanceAmt}">
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      <button type="button" class="btn-save" onclick="saveWorkRule()">💾 儲存</button>
+    </div>
+  `);
+}
+
+function saveWorkRule() {
+  const chks = [...document.querySelectorAll(".wk-chk:checked")].map(el => Number(el.value));
+  state.workConfig.workDays = chks;
+  state.workConfig.offTime = document.getElementById("mwOff").value || "17:50";
+  state.workConfig.allowanceTime = document.getElementById("mwAllowTime").value || "20:00";
+  state.workConfig.allowanceAmt = Math.max(0, parseCleanNum(document.getElementById("mwAllowAmt").value));
+  saveAppState();
+  closeModal();
+  onOtDateChange(false);
+  renderAll();
+  showToast("已儲存返工設定");
+}
+
+function openEditOtModal(id) {
+  const o = state.otLogs.find(x => x.id === id);
+  if (!o) return;
+  openModal("修改 OT 紀錄", `
+    <div style="margin-bottom:8px;">
+      <label class="field-lbl">日期</label>
+      <input type="date" class="inp" id="meDate" value="${o.date}">
+    </div>
+    <div class="form-grid-2" style="margin-bottom:8px;">
+      <div>
+        <label class="field-lbl">開始</label>
+        <input type="time" class="inp" id="meStart" value="${o.start}">
+      </div>
+      <div>
+        <label class="field-lbl">收工</label>
+        <input type="time" class="inp" id="meEnd" value="${o.end}">
+      </div>
+    </div>
+    <div class="form-grid-2" style="margin-bottom:8px;">
+      <div>
+        <label class="field-lbl">津貼 ($)</label>
+        <input type="text" inputmode="decimal" class="inp" id="meAllow" value="${o.allowance}">
+      </div>
+      <div>
+        <label class="field-lbl">計入糧期 (YYYY-MM)</label>
+        <input type="text" class="inp" id="meTarget" value="${escHtml(o.targetMonth)}" placeholder="2026-12">
+      </div>
+    </div>
+    <div>
+      <label class="field-lbl">備註</label>
+      <input type="text" class="inp" id="meMemo" value="${escHtml(o.memo)}">
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-danger" onclick="deleteOtLog('${o.id}')">🗑️</button>
+      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      <button type="button" class="btn-save" onclick="saveEditOt('${o.id}')">💾 儲存</button>
+    </div>
+  `);
+}
+
+function saveEditOt(id) {
+  const o = state.otLogs.find(x => x.id === id);
+  if (!o) return;
+  const date = document.getElementById("meDate").value;
+  const start = document.getElementById("meStart").value;
+  const end = document.getElementById("meEnd").value;
+  const allowance = Math.max(0, parseCleanNum(document.getElementById("meAllow").value));
+  const targetMonth = document.getElementById("meTarget").value.trim();
+  const memo = document.getElementById("meMemo").value.trim();
+  const dur = calcOtDuration(start, end, state.workConfig.allowanceTime, state.workConfig.allowanceAmt);
+  if (targetMonth) ensureMonthExists(targetMonth);
+  Object.assign(o, { date, start, end, mins: dur.mins, allowance, targetMonth: allowance > 0 ? targetMonth : "", memo });
+  saveAppState();
+  closeModal();
+  renderAll();
+  showToast("已更新 OT");
+}
+
+function deleteOtLog(id) {
+  state.otLogs = state.otLogs.filter(x => x.id !== id);
+  saveAppState();
+  closeModal();
+  renderAll();
+}
+
+function openHolidayModal(selectedYear) {
+  const yr = String(selectedYear || new Date().getFullYear());
+  const years = [];
+  for (let y = 2025; y <= 2036; y++) years.push(String(y));
+
+  const merged = Object.assign({}, HK_GENERAL_HOLIDAYS_2025_2036, state.syncedHolidays || {}, state.customHolidays || {});
+  const entries = Object.keys(merged).filter(d => d.startsWith(yr + "-")).sort();
+
+  openModal("📅 香港公眾假期 (2025–2036)", `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+      <select class="inp" style="width:auto;" onchange="openHolidayModal(this.value)">
+        ${years.map(y => `<option value="${y}" ${y === yr ? "selected" : ""}>${y} 年</option>`).join("")}
+      </select>
+      <button type="button" class="chip-btn" style="color:var(--blue);" onclick="syncOfficialHolidays()">🔄 同步政府憲報</button>
+    </div>
+    <div style="max-height:38vh;overflow-y:auto;border:1px solid var(--border);border-radius:9px;padding:6px 10px;margin-bottom:10px;">
+      ${entries.map(d => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12.5px;">
+        <span>${d}</span>
+        <span style="font-weight:700;color:#FDA4AF;">${escHtml(merged[d])}</span>
+      </div>`).join("")}
+    </div>
+    <div class="form-grid-2">
+      <input type="date" class="inp" id="mhDate" value="${yr}-08-01">
+      <input type="text" class="inp" id="mhName" placeholder="自訂紅日 / 打風">
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal()">關閉</button>
+      <button type="button" class="btn-save" onclick="addCustomHoliday('${yr}')">➕ 新增特別假</button>
+    </div>
+  `);
+}
+
+function addCustomHoliday() {
+  const d = document.getElementById("mhDate").value;
+  const n = document.getElementById("mhName").value.trim() || "特別假";
+  if (d) {
+    state.customHolidays[d] = n;
+    saveAppState();
+    onOtDateChange(false);
+    openHolidayModal(d.slice(0, 4));
+    showToast(`已加入 ${d} ${n}`);
+  }
+}
+
+window.onNativeHkHolidays = function(rawJson) {
+  try {
+    const data = JSON.parse(rawJson);
+    const events = data?.vcalendar?.[0]?.vevent || [];
+    let count = 0;
+    events.forEach(ev => {
+      const rawStart = Array.isArray(ev.dtstart) ? ev.dtstart[0] : ev.dtstart;
+      const s = String(rawStart || "");
+      if (s.length === 8) {
+        const dStr = `${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`;
+        state.syncedHolidays[dStr] = ev.summary || "公眾假期";
+        count++;
+      }
+    });
+    if (count > 0) {
+      saveAppState();
+      onOtDateChange(false);
+      showToast(`已同步官方憲報紅日 (${count}日)`);
+    }
+  } catch (e) {}
+};
+
+function syncOfficialHolidays() {
+  if (window.AndroidBridge && typeof window.AndroidBridge.fetchHkHolidays === "function") {
+    window.AndroidBridge.fetchHkHolidays();
+    showToast("正在連線香港政府 1823 資料...");
+    return;
+  }
+  fetch("https://www.1823.gov.hk/common/ical/tc.json")
+    .then(r => r.text())
+    .then(txt => window.onNativeHkHolidays(txt))
+    .catch(() => showToast("已啟用內置 2025–2036 離線紅日庫"));
+}
+
+window.handleAndroidBack = function() {
+  const modalOpen = document.getElementById("modalBackdrop").classList.contains("open");
+  if (modalOpen) {
+    closeModal();
+    return "handled";
+  }
+  if (state.activeTab !== "card") {
+    switchTab("card");
+    return "handled";
+  }
+  return "exit";
+};
+
+function renderAll() {
+  applyBodyFlags();
+  renderCardTab();
+  renderOtTab();
+  renderSheetTab();
+}
+
+(function init() {
+  document.getElementById("inpOtDate").value = getTodayStr();
+  onOtDateChange(true);
+  switchTab(state.activeTab || "card");
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.fetchHkHolidays === "function") {
+      window.AndroidBridge.fetchHkHolidays();
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
