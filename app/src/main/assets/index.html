@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#080C14">
-<title>...</title>
+<title>人工扣數</title>
 <style>
 :root {
   --bg: #080C14;
@@ -37,7 +37,7 @@ body {
   margin: 0 auto;
   padding: max(8px, env(safe-area-inset-top)) 10px max(18px, env(safe-area-inset-bottom));
 }
-button, input, select {
+button, input, select, textarea {
   font-family: inherit;
   color: inherit;
 }
@@ -283,6 +283,18 @@ button { cursor: pointer; border: none; background: none; }
   padding: 7px 0;
   color: var(--text);
 }
+.clear-mini-btn {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-left: 6px;
+  flex-shrink: 0;
+}
+.clear-mini-btn:active { background: var(--red-dim); color: #FDA4AF; }
 .memo-input {
   width: 100%;
   margin-top: 7px;
@@ -490,12 +502,18 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
   justify-content: space-between;
   align-items: center;
   margin-bottom: 6px;
+  gap: 6px;
 }
 .bk-title { font-weight: 800; font-size: 13px; }
 .bk-count { font-size: 11px; color: var(--muted); }
 .bk-btns {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.bk-btns-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 6px;
 }
 .bk-btn-exp {
@@ -518,6 +536,17 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
   border-radius: 8px;
   text-align: center;
 }
+.bk-btn-clear {
+  background: var(--red-dim);
+  border: 1px solid rgba(244,63,94,0.45);
+  color: #FDA4AF;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 7px 6px;
+  border-radius: 8px;
+  text-align: center;
+}
+.bk-btn-clear:active { transform: scale(0.96); }
 
 /* Modals */
 .modal-backdrop {
@@ -533,8 +562,8 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
 .modal-backdrop.open { display: flex; }
 .modal-box {
   width: 100%;
-  max-width: 450px;
-  max-height: 88vh;
+  max-width: 470px;
+  max-height: 90vh;
   overflow-y: auto;
   background: #11192A;
   border: 1px solid #2E4166;
@@ -605,6 +634,7 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
   z-index: 2000;
   display: none;
   box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  white-space: nowrap;
 }
 </style>
 </head>
@@ -674,6 +704,7 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
       <div class="input-row">
         <span class="currency-sym">$</span>
         <input type="text" inputmode="decimal" class="amt-input" id="inpSwipeAmt" placeholder="輸入簽帳銀碼..." oninput="updateLiveSwipeHint()" onkeydown="if(event.key==='Enter'){event.preventDefault();submitSwipe();}">
+        <button type="button" class="clear-mini-btn" onclick="clearSwipeInputs()" title="清空輸入">🧹 清空</button>
       </div>
       <input type="text" class="memo-input" id="inpSwipeMemo" placeholder="備註（選填）" onkeydown="if(event.key==='Enter'){event.preventDefault();submitSwipe();}">
       <div class="live-hint" id="lblLiveHint">最多夠簽：$16,058.5</div>
@@ -1039,7 +1070,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.style.display = "block";
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 2300);
+  window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 2500);
 }
 
 /* =========================================================================
@@ -1253,6 +1284,14 @@ function renderCardTab() {
 
   document.getElementById("wfSwipes").textContent = `-${fmtNum(sum.swipedTotal)} (${sum.swipes.length}筆) ✎`;
   updateLiveSwipeHint();
+}
+
+function clearSwipeInputs() {
+  document.getElementById("inpSwipeAmt").value = "";
+  document.getElementById("inpSwipeMemo").value = "";
+  updateLiveSwipeHint();
+  document.getElementById("inpSwipeAmt").focus();
+  haptic("tap");
 }
 
 function updateLiveSwipeHint() {
@@ -1744,7 +1783,7 @@ function toggleShowOldRows() {
 }
 
 /* =========================================================================
-   8. EXCEL (.xlsx) & SEPARATED CSV BACKUP / RESTORE ENGINE
+   8. EXCEL (.xlsx) & SEPARATED CSV + UNLIMITED >4000-CHAR JSON BACKUP ENGINE
    ========================================================================= */
 function csvCell(val) {
   const s = (val === null || val === undefined) ? "" : String(val);
@@ -2088,7 +2127,23 @@ function exportAllXlsx() {
     window.AndroidBridge.exportExcelXlsx(payload, fname);
     return;
   }
-  showToast("請用 Android App 一鍵匯出三合一 .xlsx（網頁版請用上方分組 CSV）");
+  showToast("請用 Android App 一鍵匯出三合一 .xlsx");
+}
+
+function exportFullJsonFile() {
+  const today = getTodayStr();
+  const fname = `salary-safe-backup-${today}.json`;
+  const jsonStr = JSON.stringify(state);
+  if (window.AndroidBridge && typeof window.AndroidBridge.exportTextFile === "function") {
+    window.AndroidBridge.exportTextFile(jsonStr, fname);
+    return;
+  }
+  const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fname;
+  a.click();
+  showToast(`已下載 ${fname}`);
 }
 
 function triggerImportGroup(groupKey) {
@@ -2115,6 +2170,43 @@ function handleWebFilePicked(ev) {
   reader.readAsText(file, "UTF-8");
 }
 
+/**
+ * Heals pasted text > 4,000 chars:
+ * - Strips markdown ```json fences
+ * - Stitches multi-part [PART 1/N] chunks in order
+ * - Removes accidental newlines inside JSON string/key tokens
+ */
+function healAndParseBackupJson(rawText) {
+  let txt = String(rawText || "").trim();
+  if (!txt) return null;
+
+  // Strip markdown code fences if user copied ```json ... ```
+  txt = txt.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+
+  // Support multi-part chunk stitching: [PART 1/3] ... [PART 2/3] ...
+  if (/\[PART\s*\d+\/\d+\]/i.test(txt)) {
+    const partRegex = /\[PART\s*(\d+)\/(\d+)\]\s*([\s\S]*?)(?=\[PART\s*\d+\/\d+\]|$)/gi;
+    const partsMap = {};
+    let m;
+    while ((m = partRegex.exec(txt)) !== null) {
+      partsMap[Number(m[1])] = m[3].replace(/[\r\n]+/g, "");
+    }
+    const keys = Object.keys(partsMap).map(Number).sort((a, b) => a - b);
+    if (keys.length > 0) {
+      txt = keys.map(k => partsMap[k]).join("");
+    }
+  }
+
+  // First try direct JSON parse
+  try {
+    return JSON.parse(txt);
+  } catch (e1) {
+    // Heal accidental line breaks inside JSON keys/strings (e.g. "mumPa\n\nd" -> "mumPaid")
+    const healed = txt.replace(/[\r\n]+/g, "");
+    return JSON.parse(healed);
+  }
+}
+
 window.onNativeGroupFileImported = function(groupKey, payloadJson) {
   try {
     const pkg = JSON.parse(payloadJson);
@@ -2135,15 +2227,17 @@ window.onNativeGroupFileImported = function(groupKey, payloadJson) {
     }
 
     const text = String(pkg.content || "").trim();
-    if (groupKey === "json" || text.startsWith("{")) {
-      const parsed = JSON.parse(text);
-      if (parsed && Array.isArray(parsed.rows)) {
+    if (groupKey === "json" || text.startsWith("{") || text.startsWith("```") || /\[PART\s*\d+\/\d+\]/i.test(text)) {
+      const parsed = healAndParseBackupJson(text);
+      if (parsed && (Array.isArray(parsed.rows) || Array.isArray(parsed.contracts) || Array.isArray(parsed.otLogs))) {
         state = Object.assign(buildDefaultState(), parsed);
         saveAppState();
         onOtDateChange(false);
         closeModal();
         renderAll();
-        showToast("✅ 已還原全機備份");
+        showToast("✅ 已成功還原全機備份！");
+      } else {
+        showToast("❌ JSON 內容唔完整，請檢查頭尾括號");
       }
       return;
     }
@@ -2170,17 +2264,175 @@ window.onNativeGroupFileImported = function(groupKey, payloadJson) {
     renderAll();
     showToast(`✅ 已從 CSV 匯入：${label}`);
   } catch (e) {
-    showToast("檔案格式不符，請檢查 CSV 欄位");
+    showToast("❌ 檔案或備份碼格式不符");
   }
 };
+
+function updateBackupCharCount() {
+  const el = document.getElementById("mBackupTxt");
+  const badge = document.getElementById("lblBackupCharCount");
+  if (!el || !badge) return;
+  const len = el.value.length;
+  badge.textContent = `${len.toLocaleString()} 字元`;
+  badge.style.color = len > 4000 ? "#38BDF8" : "var(--muted)";
+}
+
+function clearBackupText() {
+  const el = document.getElementById("mBackupTxt");
+  if (!el) return;
+  el.value = "";
+  updateBackupCharCount();
+  el.focus();
+  haptic("tap");
+  showToast("🧹 已清空，可以直接貼上");
+}
+
+function copyBackupText() {
+  const el = document.getElementById("mBackupTxt");
+  const fullText = el ? el.value : JSON.stringify(state);
+  if (!fullText.trim()) {
+    showToast("目前框內冇內容可複製");
+    return;
+  }
+  // Use native Android ClipboardManager first to bypass any WebView/keyboard 4000-char cap!
+  if (window.AndroidBridge && typeof window.AndroidBridge.copyToClipboard === "function") {
+    const ok = window.AndroidBridge.copyToClipboard(fullText);
+    if (ok) {
+      haptic("tap");
+      showToast(`✅ 已複製全部 (${fullText.length.toLocaleString()} 字，無上限)`);
+      return;
+    }
+  }
+  if (el) {
+    el.select();
+    el.setSelectionRange(0, fullText.length);
+  }
+  navigator.clipboard?.writeText(fullText);
+  showToast(`✅ 已複製 (${fullText.length.toLocaleString()} 字)`);
+}
+
+function copyBackupChunk(chunkIdx, totalChunks) {
+  const fullJson = JSON.stringify(state);
+  const chunkSize = 3400;
+  const start = chunkIdx * chunkSize;
+  const slice = fullJson.slice(start, start + chunkSize);
+  const tagged = `[PART ${chunkIdx + 1}/${totalChunks}]\n${slice}`;
+
+  if (window.AndroidBridge && typeof window.AndroidBridge.copyToClipboard === "function") {
+    window.AndroidBridge.copyToClipboard(tagged);
+  } else {
+    navigator.clipboard?.writeText(tagged);
+  }
+  haptic("tap");
+  showToast(`📋 已複製第 ${chunkIdx + 1}/${totalChunks} 段 (${tagged.length} 字)`);
+}
+
+async function nativePasteAndRestore() {
+  let clipText = "";
+  // 1. Read directly from Android system ClipboardManager (bypasses Samsung Keyboard 4000-char tray limit!)
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.readFromClipboard === "function") {
+      clipText = window.AndroidBridge.readFromClipboard() || "";
+    }
+  } catch (e) {}
+
+  // 2. Fallback to browser clipboard API if native bridge not present
+  if (!clipText && navigator.clipboard && navigator.clipboard.readText) {
+    try { clipText = await navigator.clipboard.readText(); } catch (e) {}
+  }
+
+  const el = document.getElementById("mBackupTxt");
+  if (clipText && clipText.trim()) {
+    if (el) {
+      el.value = clipText.trim();
+      updateBackupCharCount();
+    }
+    window.onNativeGroupFileImported("json", JSON.stringify({ format: "text", content: clipText.trim() }));
+  } else if (el && el.value.trim()) {
+    window.onNativeGroupFileImported("json", JSON.stringify({ format: "text", content: el.value.trim() }));
+  } else {
+    showToast("剪貼簿目前係空嘅，請先複製備份碼");
+  }
+}
+
+async function nativePasteAppendChunk() {
+  let clipText = "";
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.readFromClipboard === "function") {
+      clipText = window.AndroidBridge.readFromClipboard() || "";
+    }
+  } catch (e) {}
+  if (!clipText && navigator.clipboard && navigator.clipboard.readText) {
+    try { clipText = await navigator.clipboard.readText(); } catch (e) {}
+  }
+  const el = document.getElementById("mBackupTxt");
+  if (!el) return;
+  if (!clipText.trim()) {
+    showToast("剪貼簿冇文字可續接");
+    return;
+  }
+  el.value = (el.value ? el.value + "\n" : "") + clipText.trim();
+  updateBackupCharCount();
+  haptic("tap");
+  showToast(`➕ 已貼上續接 (目前共 ${el.value.length.toLocaleString()} 字)`);
+}
+
+function importBackupFromText() {
+  const val = document.getElementById("mBackupTxt").value.trim();
+  if (!val) {
+    showToast("框內係空嘅，請先貼上備份碼");
+    return;
+  }
+  window.onNativeGroupFileImported("json", JSON.stringify({ format: "text", content: val }));
+}
 
 function openBackupModal() {
   const isNative = !!(window.AndroidBridge && typeof window.AndroidBridge.exportExcelXlsx === "function");
   const jsonStr = JSON.stringify(state);
+  const totalChunks = Math.max(1, Math.ceil(jsonStr.length / 3400));
 
-  openModal("📊 Excel / CSV 分組備份及還原", `
-    <div style="font-size:12px;color:var(--muted);margin-bottom:9px;line-height:1.5;">
-      所有 CSV 均採用 <b>UTF-8 BOM</b> 編碼，可直接用手機 <b>Excel / Google Sheets</b> 打開修改後再匯入更新。
+  let chunkButtonsHtml = "";
+  if (totalChunks > 1) {
+    const btns = [];
+    for (let i = 0; i < totalChunks; i++) {
+      btns.push(`<button type="button" class="chip-btn" style="font-size:11px;color:#FBBF24;border-color:rgba(245,158,11,0.4);" onclick="copyBackupChunk(${i},${totalChunks})">✂️ 第${i + 1}/${totalChunks}段</button>`);
+    }
+    chunkButtonsHtml = `
+      <div style="margin-top:6px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+        <span style="font-size:11px;color:var(--muted);">分段複製(&lt;3500字):</span>
+        ${btns.join("")}
+      </div>
+    `;
+  }
+
+  openModal("📊 備份及還原（突破 4,000 字限制）", `
+    <div class="bk-group" style="border-color:rgba(56,189,248,0.5);background:rgba(56,189,248,0.06);">
+      <div class="bk-hdr">
+        <span class="bk-title" style="color:#7DD3FC;">⚡ 全機 JSON 備份碼（無字數上限）</span>
+        <span class="bk-count" id="lblBackupCharCount" style="color:#38BDF8;font-weight:700;">${jsonStr.length.toLocaleString()} 字元</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;line-height:1.45;">
+        內置<b>原生系統剪貼簿直讀</b>，直接繞過三星鍵盤 4,000 字截斷限制；貼上前可先撳<b>「🧹 清空」</b>。
+      </div>
+      <textarea class="inp" id="mBackupTxt" rows="4" oninput="updateBackupCharCount()" placeholder="撳「🧹 清空」後貼上 JSON 備份碼，或者直接撳下面「⚡ 讀剪貼簿並還原」..." style="font-size:11px;font-family:monospace;">${escHtml(jsonStr)}</textarea>
+
+      <div class="bk-btns-3" style="margin-top:7px;">
+        <button type="button" class="bk-btn-clear" onclick="clearBackupText()">🧹 清空</button>
+        <button type="button" class="bk-btn-exp" onclick="copyBackupText()">📋 複製全部</button>
+        <button type="button" class="bk-btn-imp" onclick="importBackupFromText()">📥 貼上還原</button>
+      </div>
+
+      <div class="bk-btns" style="margin-top:6px;">
+        <button type="button" class="btn-save" style="padding:8px 6px;font-size:12px;" onclick="nativePasteAndRestore()">⚡ 一鍵讀剪貼簿還原 (&gt;4000字)</button>
+        <button type="button" class="btn-cancel" style="padding:8px 6px;font-size:12px;" onclick="nativePasteAppendChunk()">➕ 貼上續接分段</button>
+      </div>
+
+      ${chunkButtonsHtml}
+
+      <div class="bk-btns" style="margin-top:6px;">
+        <button type="button" class="chip-btn" style="text-align:center;" onclick="exportFullJsonFile()">💾 存成 .json 檔</button>
+        <button type="button" class="chip-btn" style="text-align:center;color:#7DD3FC;" onclick="triggerImportGroup('json')">📂 揀 .json 檔還原</button>
+      </div>
     </div>
 
     ${isNative ? `
@@ -2198,70 +2450,48 @@ function openBackupModal() {
 
     <div class="bk-group">
       <div class="bk-hdr">
-        <span class="bk-title">💰 糧單及合約 (Salary)</span>
+        <span class="bk-title">💰 糧單及合約 (Salary CSV)</span>
         <span class="bk-count">${state.contracts.length} 份約 · ${state.rows.length} 行</span>
       </div>
       <div class="bk-btns">
-        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('salary')">📤 匯出 Salary CSV</button>
-        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('salary')">📥 匯入 Salary CSV</button>
+        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('salary')">📤 匯出 Salary</button>
+        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('salary')">📥 匯入 Salary</button>
       </div>
     </div>
 
     <div class="bk-group">
       <div class="bk-hdr">
-        <span class="bk-title">🌙 OT 紀錄 (OT)</span>
+        <span class="bk-title">🌙 OT 紀錄 (OT CSV)</span>
         <span class="bk-count">共 ${state.otLogs.length} 筆</span>
       </div>
       <div class="bk-btns">
-        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('ot')">📤 匯出 OT CSV</button>
-        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('ot')">📥 匯入 OT CSV</button>
+        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('ot')">📤 匯出 OT</button>
+        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('ot')">📥 匯入 OT</button>
       </div>
     </div>
 
     <div class="bk-group">
       <div class="bk-hdr">
-        <span class="bk-title">💳 信用卡簽帳 (Card)</span>
+        <span class="bk-title">💳 信用卡簽帳 (Card CSV)</span>
         <span class="bk-count">共 ${state.swipes.length} 筆</span>
       </div>
       <div class="bk-btns">
-        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('card')">📤 匯出 Card CSV</button>
-        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('card')">📥 匯入 Card CSV</button>
+        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('card')">📤 匯出 Card</button>
+        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('card')">📥 匯入 Card</button>
       </div>
     </div>
 
-    <div class="bk-group">
+    <div class="bk-group" style="margin-bottom:0;">
       <div class="bk-hdr">
-        <span class="bk-title">⚙️ 規則及自訂紅日 (Settings)</span>
+        <span class="bk-title">⚙️ 規則及自訂紅日 (Settings CSV)</span>
         <span class="bk-count">${state.ccCutDay}號結數 · ${Object.keys(state.customHolidays || {}).length} 自訂假</span>
       </div>
       <div class="bk-btns">
-        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('settings')">📤 匯出設定 CSV</button>
-        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('settings')">📥 匯入設定 CSV</button>
+        <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('settings')">📤 匯出設定</button>
+        <button type="button" class="bk-btn-imp" onclick="triggerImportGroup('settings')">📥 匯入設定</button>
       </div>
     </div>
-
-    <details style="margin-top:8px;">
-      <summary style="font-size:12px;color:var(--muted);cursor:pointer;">進階：全機 JSON 備份碼</summary>
-      <div style="margin-top:6px;">
-        <textarea class="inp" id="mBackupTxt" rows="3" style="font-size:11px;font-family:monospace;">${escHtml(jsonStr)}</textarea>
-        <div class="modal-actions" style="margin-top:6px;">
-          <button type="button" class="btn-cancel" onclick="copyBackupText()">📋 複製</button>
-          <button type="button" class="btn-save" onclick="importBackupFromText()">📥 貼上還原</button>
-        </div>
-      </div>
-    </details>
   `);
-}
-
-function copyBackupText() {
-  const el = document.getElementById("mBackupTxt");
-  el.select();
-  navigator.clipboard?.writeText(el.value);
-  showToast("已複製備份碼");
-}
-
-function importBackupFromText() {
-  window.onNativeGroupFileImported("json", JSON.stringify({ format: "text", content: document.getElementById("mBackupTxt").value.trim() }));
 }
 
 /* =========================================================================
