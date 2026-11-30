@@ -11,13 +11,26 @@ android {
         applicationId = "hk.salarysafe.counter"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "2.1.0"
+    }
+
+    signingConfigs {
+        create("fixed") {
+            storeFile = file("signing.jks")
+            storePassword = "salarysafe123"
+            keyAlias = "salarysafe"
+            keyPassword = "salarysafe123"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("fixed")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("fixed")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
