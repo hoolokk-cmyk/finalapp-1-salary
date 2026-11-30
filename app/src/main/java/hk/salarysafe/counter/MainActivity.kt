@@ -1,6 +1,8 @@
 package hk.salarysafe.counter
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
 import android.net.Uri
@@ -443,6 +445,37 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /**
+         * Native Android Clipboard Copy & Read:
+         * Bypasses Samsung Keyboard's 4,000-character clipboard tray truncation completely!
+         */
+        @JavascriptInterface
+        fun copyToClipboard(text: String): Boolean {
+            return try {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = ClipData.newPlainText("SalarySafeBackup", text)
+                cm.setPrimaryClip(clip)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun readFromClipboard(): String {
+            return try {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = cm.primaryClip
+                if (clip != null && clip.itemCount > 0) {
+                    clip.getItemAt(0).coerceToText(context)?.toString() ?: ""
+                } else {
+                    ""
+                }
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
         @JavascriptInterface
         fun vibrate(mode: String) {
             try {
@@ -464,6 +497,15 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
             } catch (_: Exception) {
+            }
+        }
+
+        @JavascriptInterface
+        fun exportTextFile(textContent: String, suggestedName: String) {
+            pendingExportBytes = textContent.toByteArray(Charsets.UTF_8)
+            pendingExportLabel = suggestedName
+            runOnUiThread {
+                createFileLauncher.launch(suggestedName.ifBlank { "backup.json" })
             }
         }
 
