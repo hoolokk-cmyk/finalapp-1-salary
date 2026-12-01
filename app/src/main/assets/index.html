@@ -1213,7 +1213,7 @@ function isMonthPooledWithGratuity(ym) {
   return Array.isArray(state.rows) && state.rows.some(r => getRowEffectiveMonth(r) === ym && r.isGratuity);
 }
 
-function ensureMonthExists(ym) {
+function ensureMonthExists(ym, skipCreateRow) {
   if (!ym || ym < "2025-11") return;
   if (!state.monthMeta[ym]) {
     state.monthMeta[ym] = { mumAmt: 7000, mumPaid: false, mumDate: "", floorAmt: 3000, saveDone: false, saveDate: "", settledKeepOverride: null, poolGratuityMpf: false };
@@ -1221,6 +1221,7 @@ function ensureMonthExists(ym) {
   if (!state.monthlyCards[ym]) {
     state.monthlyCards[ym] = { cards: [0, 0, 0], memo: "" };
   }
+  if (skipCreateRow) return;
   const existing = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
   if (existing.length === 0) {
     const lastContract = state.contracts[state.contracts.length - 1] || { id: "c2", baseSalary: 27430 };
@@ -2065,7 +2066,9 @@ function renderSheetTab() {
 
   document.getElementById("lblSheetTitle").textContent = "糧單明細";
   const hasOld = state.rows.some(r => r.contractId === contract.id && r.monthKey && r.monthKey <= "2026-10");
+  const dupCount = countDuplicateContractRows(contract.id);
   actBtns.innerHTML = `
+    ${dupCount > 0 ? `<button type="button" class="chip-btn" style="color:#FDA4AF;border-color:rgba(244,63,94,0.45);" onclick="cleanupDuplicateContractRows('${contract.id}')">🧹 清重複 (${dupCount})</button>` : ""}
     ${hasOld ? `<button type="button" class="chip-btn" onclick="toggleShowOldRows()">${state.showOldRows ? "🔼 收起舊月" : "🔽 展開舊月"}</button>` : ""}
     <button type="button" class="chip-btn" style="color:var(--blue);" onclick="openRowEditor(null,'${contract.id}')">➕ 新增行</button>
   `;
@@ -2793,7 +2796,7 @@ function openBackupModal() {
     `;
   }
 
-  openModal("📊 備份及還原 v4.6（突破 4,000 字限制）", `
+  openModal("📊 備份及還原 v4.7（突破 4,000 字限制）", `
     <div class="bk-group" style="border-color:rgba(56,189,248,0.5);background:rgba(56,189,248,0.06);">
       <div class="bk-hdr">
         <span class="bk-title" style="color:#7DD3FC;">⚡ 全機 JSON 備份碼（無字數上限）</span>
@@ -3097,6 +3100,7 @@ function openSplitMonthModal(ym) {
       <button type="button" class="chip-btn" style="flex:1;text-align:center;font-size:11.5px;" onclick="openRowEditor('${rNew.id}','${rNew.contractId}')">✎ 單獨改新約行</button>
     </div>
     <div class="modal-actions">
+      <button type="button" class="btn-danger" onclick="deleteMonthRows('${ym}')" title="刪除此月">🗑️</button>
       <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
       <button type="button" class="btn-save" onclick="saveSplitMonth('${ym}','${rOld.id}','${rNew.id}','${rGrat ? rGrat.id : ""}')">💾 一鍵合併儲存</button>
     </div>
@@ -3393,14 +3397,14 @@ function saveRowEditor(rowId, contractId) {
   const extraNet = parseCleanNum(document.getElementById("mrExtra").value);
   const periodNote = document.getElementById("mrNote").value.trim();
 
-  if (monthKey) ensureMonthExists(monthKey);
+  if (monthKey) ensureMonthExists(monthKey, !rowId);
   const isGratFlag = !monthKey || /gratuity|酬金/i.test(label);
   if (rowId) {
     const r = state.rows.find(x => x.id === rowId);
     if (r) Object.assign(r, { label, monthKey, gross, mpfMode, extraNet, periodNote, isGratuity: r.isGratuity || isGratFlag });
   } else {
     state.rows.push({
-      id: "r_" + Date.now(),
+      id: "r_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
       contractId,
       monthKey,
       label,
@@ -3453,11 +3457,77 @@ function saveRowEditor(rowId, contractId) {
   showToast(isFinalChoice ? `✅ 已儲存並將 ${monthKey} 人工與完約金撈埋計 MPF` : "已儲存糧單行");
 }
 
+function cleanupOrphanMonthState(ym) {
+  if (!ym) return;
+  const remSalary = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
+  if (remSalary.length === 0) {
+    state.rows = state.rows.filter(r => !(r.isGratuity && getRowEffectiveMonth(r) === ym && Number(r.gross) === 0));
+    delete state.monthMeta[ym];
+    delete state.monthlyCards[ym];
+    if (state.activeBillMonth === ym) {
+      const validMonths = [...new Set(state.rows.filter(r => r.monthKey && !r.isGratuity).map(r => r.monthKey))].sort();
+      const latest = validMonths.filter(m => m >= "2026-12").pop();
+      state.activeBillMonth = latest || "2026-12";
+    }
+  }
+}
+
 function deleteRow(rowId) {
+  const target = state.rows.find(r => r.id === rowId);
+  if (!target) {
+    closeModal();
+    return;
+  }
+  const ym = getRowEffectiveMonth(target);
   state.rows = state.rows.filter(r => r.id !== rowId);
+  cleanupOrphanMonthState(ym);
   saveAppState();
+  haptic("tap");
   closeModal();
   renderAll();
+  showToast(`🗑️ 已刪除「${target.label || ym || "項目"}」`);
+}
+
+function deleteMonthRows(ym) {
+  if (!ym) return;
+  state.rows = state.rows.filter(r => getRowEffectiveMonth(r) !== ym);
+  cleanupOrphanMonthState(ym);
+  saveAppState();
+  haptic("tap");
+  closeModal();
+  renderAll();
+  showToast(`🗑️ 已刪除 ${ym} 整月紀錄`);
+}
+
+function countDuplicateContractRows(contractId) {
+  const seen = new Set();
+  let dups = 0;
+  state.rows.forEach(r => {
+    if (r.contractId === contractId && r.monthKey && !r.isGratuity) {
+      if (seen.has(r.monthKey)) dups++;
+      else seen.add(r.monthKey);
+    }
+  });
+  return dups;
+}
+
+function cleanupDuplicateContractRows(contractId) {
+  const seen = new Set();
+  let removed = 0;
+  state.rows = state.rows.filter(r => {
+    if (r.contractId === contractId && r.monthKey && !r.isGratuity) {
+      if (seen.has(r.monthKey)) {
+        removed++;
+        return false;
+      }
+      seen.add(r.monthKey);
+    }
+    return true;
+  });
+  saveAppState();
+  haptic("tap");
+  renderAll();
+  showToast(`✅ 已清理 ${removed} 筆重複月份`);
 }
 
 function openWorkRuleModal() {
