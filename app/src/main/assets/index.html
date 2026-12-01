@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#080C14">
-<title>扣數</title>
+<title>理財</title>
 <style>
 :root {
   --bg: #080C14;
@@ -53,9 +53,9 @@ button { cursor: pointer; border: none; background: none; }
   padding: 4px 2px 8px;
 }
 .app-title {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.2px;
   white-space: nowrap;
   display: flex;
   align-items: center;
@@ -257,52 +257,88 @@ button { cursor: pointer; border: none; background: none; }
   body:not(.force-single).swap-cols .col-b { order: 1; }
 }
 
-/* Input Box */
-.input-row {
+/* 3 Credit Cards Monthly Input Rows */
+.cards-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  gap: 6px;
+}
+.cards-hdr-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+.cc-row {
   display: flex;
   align-items: center;
   background: #090E18;
-  border: 1.5px solid #2B3D5E;
-  border-radius: 11px;
-  padding: 4px 10px;
+  border: 1.5px solid #263654;
+  border-radius: 10px;
+  padding: 5px 9px;
+  margin-bottom: 7px;
+  gap: 6px;
 }
-.input-row:focus-within { border-color: var(--green); }
-.currency-sym {
-  font-size: 22px;
+.cc-row:focus-within {
+  border-color: var(--green);
+  background: #0B1220;
+}
+.cc-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #CBD5E1;
+  min-width: 78px;
+  max-width: 96px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.cc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.cc-sym {
+  font-size: 16px;
   font-weight: 800;
   color: var(--muted);
-  margin-right: 6px;
 }
-.amt-input {
+.cc-amt-input {
   width: 100%;
   background: transparent;
   border: none;
   outline: none;
-  font-size: 23px;
+  font-size: 18px;
   font-weight: 800;
-  padding: 7px 0;
+  padding: 4px 0;
   color: var(--text);
+  text-align: right;
 }
 .clear-mini-btn {
   background: var(--card-2);
   border: 1px solid var(--border);
   color: var(--muted);
   border-radius: 7px;
-  padding: 4px 8px;
-  font-size: 12px;
+  padding: 4px 7px;
+  font-size: 11.5px;
   font-weight: 700;
-  margin-left: 6px;
   flex-shrink: 0;
 }
 .clear-mini-btn:active { background: var(--red-dim); color: #FDA4AF; }
 .memo-input {
   width: 100%;
-  margin-top: 7px;
+  margin-top: 2px;
   background: #090E18;
   border: 1px solid var(--border);
   border-radius: 9px;
-  padding: 8px 10px;
-  font-size: 13px;
+  padding: 7px 10px;
+  font-size: 12.5px;
   outline: none;
 }
 .live-hint {
@@ -322,9 +358,9 @@ button { cursor: pointer; border: none; background: none; }
 .btn-deduct {
   background: linear-gradient(135deg, #10B981, #059669);
   color: #04130D;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 900;
-  padding: 12px;
+  padding: 11px;
   border-radius: 10px;
 }
 .btn-deduct:active { transform: scale(0.98); }
@@ -332,9 +368,9 @@ button { cursor: pointer; border: none; background: none; }
   background: var(--card-2);
   border: 1px solid var(--border);
   color: var(--text);
-  padding: 12px 13px;
+  padding: 11px 12px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 
@@ -645,7 +681,7 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
 
 <!-- Row 1: Header -->
 <div class="topbar">
-  <div class="app-title"><span class="dot-live"></span>人工扣數</div>
+  <div class="app-title"><span class="dot-live"></span>理財</div>
   <div class="top-actions">
     <button type="button" class="chip-btn" id="btnLayout" onclick="toggleLayoutMode()">📖 自動</button>
     <button type="button" class="chip-btn swap-only" id="btnSwap" onclick="toggleSwapCols()">↔️</button>
@@ -656,12 +692,12 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
 
 <!-- Row 2: Main 3 Tabs -->
 <div class="tabs">
-  <button type="button" class="tab-btn active" id="tabBtn-card" onclick="switchTab('card')">💳 扣數</button>
+  <button type="button" class="tab-btn active" id="tabBtn-card" onclick="switchTab('card')">💳 卡數</button>
   <button type="button" class="tab-btn" id="tabBtn-ot" onclick="switchTab('ot')">🌙 OT</button>
   <button type="button" class="tab-btn" id="tabBtn-sheet" onclick="switchTab('sheet')">📊 糧單</button>
 </div>
 
-<!-- ==================== TAB 1: CREDIT CARD COUNTER ==================== -->
+<!-- ==================== TAB 1: 3 CREDIT CARDS MONTHLY TRACKER ==================== -->
 <div class="tab-pane active" id="pane-card">
   <div class="cycle-bar">
     <div class="cycle-nav">
@@ -672,14 +708,14 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
     <div class="cycle-meta">
       <span id="lblCycleWindow">11/11–12/10</span>
       <button type="button" class="chip-btn" id="btnCutDay" onclick="openCutDayModal()">10號結數 ✎</button>
-      <button type="button" class="chip-btn" style="color:#38BDF8;border-color:rgba(56,189,248,0.4);" onclick="rolloverNextBill()">結數轉下月 ➔</button>
+      <button type="button" class="chip-btn" style="color:#38BDF8;border-color:rgba(56,189,248,0.4);" onclick="rolloverNextBill()">下月帳單 ➔</button>
     </div>
   </div>
 
   <div class="card" id="heroCard">
     <div class="hero-top">
       <div>
-        <div class="hero-left-label">仲簽得 <span style="color:#64748B;">· 已簽 <span class="amt" id="lblSwipedTop">-$0</span></span></div>
+        <div class="hero-left-label">仲簽得 <span style="color:#64748B;">· 三張卡已簽 <span class="amt" id="lblSwipedTop">-$0</span></span></div>
         <div class="hero-balance"><span class="amt edit-hit" id="lblRemaining" onclick="openOverrideBalanceModal()">$16,058.5 ✎</span></div>
       </div>
       <div class="keep-pill">🐷 預計 Keep <span class="amt" id="lblProjectedKeep">$19,058.5</span></div>
@@ -700,20 +736,46 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
   </div>
 
   <div class="fold-grid">
+    <!-- Left / Primary Column: 3 Credit Cards Monthly Spending -->
     <div class="card col-a" id="swipeInputCard">
-      <div class="input-row">
-        <span class="currency-sym">$</span>
-        <input type="text" inputmode="decimal" class="amt-input" id="inpSwipeAmt" placeholder="輸入簽帳銀碼..." oninput="updateLiveSwipeHint()" onkeydown="if(event.key==='Enter'){event.preventDefault();submitSwipe();}">
-        <button type="button" class="clear-mini-btn" onclick="clearSwipeInputs()" title="清空輸入">🧹 清空</button>
+      <div class="cards-hdr">
+        <span class="cards-hdr-title">💳 本月 3 張信用卡消費</span>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="chip-btn" style="padding:3px 7px;font-size:11.5px;color:#7DD3FC;" onclick="openCardNamesModal()">✎ 改卡名</button>
+          <button type="button" class="chip-btn" style="padding:3px 7px;font-size:11.5px;color:#FDA4AF;" onclick="clearAllThreeCards()">🧹 全清</button>
+        </div>
       </div>
-      <input type="text" class="memo-input" id="inpSwipeMemo" placeholder="備註（選填）" onkeydown="if(event.key==='Enter'){event.preventDefault();submitSwipe();}">
-      <div class="live-hint" id="lblLiveHint">最多夠簽：$16,058.5</div>
+
+      <div class="cc-row">
+        <span class="cc-tag" onclick="openCardNamesModal()" title="撳呢度改卡名"><span class="cc-dot" style="background:#38BDF8;"></span><span id="lblCardName0">信用卡 1</span></span>
+        <span class="cc-sym">$</span>
+        <input type="text" inputmode="decimal" class="cc-amt-input" id="inpCard0" placeholder="0" oninput="onCardInputLive()" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('inpCard1').focus();}">
+        <button type="button" class="clear-mini-btn" onclick="clearSingleCard(0)">🧹</button>
+      </div>
+
+      <div class="cc-row">
+        <span class="cc-tag" onclick="openCardNamesModal()" title="撳呢度改卡名"><span class="cc-dot" style="background:#A78BFA;"></span><span id="lblCardName1">信用卡 2</span></span>
+        <span class="cc-sym">$</span>
+        <input type="text" inputmode="decimal" class="cc-amt-input" id="inpCard1" placeholder="0" oninput="onCardInputLive()" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('inpCard2').focus();}">
+        <button type="button" class="clear-mini-btn" onclick="clearSingleCard(1)">🧹</button>
+      </div>
+
+      <div class="cc-row">
+        <span class="cc-tag" onclick="openCardNamesModal()" title="撳呢度改卡名"><span class="cc-dot" style="background:#F59E0B;"></span><span id="lblCardName2">信用卡 3</span></span>
+        <span class="cc-sym">$</span>
+        <input type="text" inputmode="decimal" class="cc-amt-input" id="inpCard2" placeholder="0" oninput="onCardInputLive()" onkeydown="if(event.key==='Enter'){event.preventDefault();saveThreeCardsMonth();}">
+        <button type="button" class="clear-mini-btn" onclick="clearSingleCard(2)">🧹</button>
+      </div>
+
+      <input type="text" class="memo-input" id="inpCardsMemo" placeholder="本月卡數備註（選填）" onkeydown="if(event.key==='Enter'){event.preventDefault();saveThreeCardsMonth();}">
+      <div class="live-hint" id="lblLiveHint">三張卡合計：$0 · 最多夠簽：$16,058.5</div>
       <div class="btn-row">
-        <button type="button" class="btn-deduct" onclick="submitSwipe()">➖ 即刻扣數</button>
-        <button type="button" class="btn-undo" onclick="undoLastSwipe()">↩️ 復原</button>
+        <button type="button" class="btn-deduct" onclick="saveThreeCardsMonth()">💾 儲存本月 3 張卡數</button>
+        <button type="button" class="btn-undo" onclick="revertThreeCardsMonth()">↩️ 復原</button>
       </div>
     </div>
 
+    <!-- Right / Secondary Column: Monthly Waterfall -->
     <div class="card col-b">
       <div class="wf-row">
         <div class="wf-left">💰 總收入</div>
@@ -746,8 +808,11 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
         <div class="wf-val amt edit-hit" style="color:#34D399;" id="wfFloor" onclick="openBottomLineModal()">-$3,000 ✎</div>
       </div>
       <div class="wf-row">
-        <div class="wf-left">💳 已簽明細</div>
-        <div class="wf-val amt edit-hit" style="color:#FB7185;" id="wfSwipes" onclick="openSwipesListModal()">-$0 (0筆) ✎</div>
+        <div class="wf-left">
+          💳 三張卡合計
+          <span id="wfCardSplitTag" style="font-size:11px;color:var(--muted);"></span>
+        </div>
+        <div class="wf-val amt edit-hit" style="color:#FB7185;" id="wfSwipes" onclick="openCardBreakdownModal()">-$0 ✎</div>
       </div>
     </div>
   </div>
@@ -797,7 +862,7 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
         <button type="button" class="q-chip" onclick="setQuickEnd('00:15')">00:15</button>
       </div>
 
-      <input type="text" class="memo-input" id="inpOtMemo" placeholder="備註（選填）">
+      <input type="text" class="memo-input" id="inpOtMemo" placeholder="備註（選填）" style="margin-top:7px;">
       <div class="live-hint ok" id="lblOtCalcPreview" style="margin-top:7px;">時數 2h 25m · 過 20:00 自動 +$120</div>
       <button type="button" class="btn-primary" id="btnAddOt" onclick="handleAddOt()">➕ 登記 OT</button>
     </div>
@@ -924,7 +989,7 @@ const HK_GENERAL_HOLIDAYS_2025_2036 = {
 };
 
 /* =========================================================================
-   2. DEFAULT STATE & NATIVE ANDROID STORAGE BRIDGE
+   2. DEFAULT STATE & NATIVE ANDROID STORAGE BRIDGE + 3-CARD MIGRATION
    ========================================================================= */
 const STORAGE_KEY = "salary_safe_fold8_app_v1";
 
@@ -965,6 +1030,8 @@ function buildDefaultState() {
     activeSheetSub: "c2",
     showOldRows: false,
     otFilter: "all",
+    cardNames: ["信用卡 1", "信用卡 2", "信用卡 3"],
+    monthlyCards: {},
     workConfig: {
       workDays: [1, 2, 3, 4, 5],
       offTime: "17:50",
@@ -1004,7 +1071,41 @@ function buildDefaultState() {
   };
 }
 
+/**
+ * Automatically migrates legacy per-transaction swipes (e.g. from v1/v2/v3 backups)
+ * into the 3-credit-card monthly spending structure so zero data is ever lost.
+ */
+function normalizeAndMigrateState(rawObj) {
+  const st = Object.assign(buildDefaultState(), rawObj || {});
+  if (!Array.isArray(st.cardNames) || st.cardNames.length < 3) {
+    st.cardNames = ["信用卡 1", "信用卡 2", "信用卡 3"];
+  }
+  if (!st.monthlyCards || typeof st.monthlyCards !== "object") {
+    st.monthlyCards = {};
+  }
+  if (Array.isArray(st.swipes) && st.swipes.length > 0) {
+    const grouped = {};
+    st.swipes.forEach(s => {
+      if (!s || !s.billMonth) return;
+      if (!grouped[s.billMonth]) grouped[s.billMonth] = [];
+      grouped[s.billMonth].push(s);
+    });
+    Object.keys(grouped).forEach(ym => {
+      if (!st.monthlyCards[ym]) {
+        const list = grouped[ym];
+        const c0 = Math.round((Number(list[0]?.amount) || 0) * 100) / 100;
+        const c1 = Math.round((Number(list[1]?.amount) || 0) * 100) / 100;
+        const c2 = Math.round(list.slice(2).reduce((acc, x) => acc + (Number(x.amount) || 0), 0) * 100) / 100;
+        const memos = list.map(x => x.memo).filter(Boolean).join(" / ");
+        st.monthlyCards[ym] = { cards: [c0, c1, c2], memo: memos };
+      }
+    });
+  }
+  return st;
+}
+
 let state = loadAppState();
+let lastSavedCardsSnapshot = null;
 
 function loadAppState() {
   let raw = "";
@@ -1018,8 +1119,7 @@ function loadAppState() {
   }
   if (raw) {
     try {
-      const parsed = JSON.parse(raw);
-      return Object.assign(buildDefaultState(), parsed);
+      return normalizeAndMigrateState(JSON.parse(raw));
     } catch (e) {}
   }
   return buildDefaultState();
@@ -1074,7 +1174,7 @@ function showToast(msg) {
 }
 
 /* =========================================================================
-   3. FORMATTING & FINANCIAL CALCULATIONS
+   3. FORMATTING & FINANCIAL CALCULATIONS (3-CARD MONTHLY MODEL)
    ========================================================================= */
 function fmtNum(n) {
   const v = Math.round((Number(n) || 0) * 100) / 100;
@@ -1096,6 +1196,9 @@ function ensureMonthExists(ym) {
   if (!state.monthMeta[ym]) {
     state.monthMeta[ym] = { mumAmt: 7000, mumPaid: false, mumDate: "", floorAmt: 3000, saveDone: false, saveDate: "", settledKeepOverride: null };
   }
+  if (!state.monthlyCards[ym]) {
+    state.monthlyCards[ym] = { cards: [0, 0, 0], memo: "" };
+  }
   const existing = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
   if (existing.length === 0) {
     const lastContract = state.contracts[state.contracts.length - 1] || { id: "c2", baseSalary: 27430 };
@@ -1113,6 +1216,19 @@ function ensureMonthExists(ym) {
     });
     saveAppState();
   }
+}
+
+function getMonthCardRecord(ym) {
+  ensureMonthExists(ym);
+  const rec = state.monthlyCards[ym];
+  if (Array.isArray(rec)) {
+    return { cards: [Number(rec[0]) || 0, Number(rec[1]) || 0, Number(rec[2]) || 0], memo: "" };
+  }
+  const arr = Array.isArray(rec?.cards) ? rec.cards : [0, 0, 0];
+  return {
+    cards: [Number(arr[0]) || 0, Number(arr[1]) || 0, Number(arr[2]) || 0],
+    memo: rec?.memo || ""
+  };
 }
 
 function calcRowFigures(row, dynamicOtGross) {
@@ -1136,10 +1252,6 @@ function getOtGrossForMonth(ym) {
     .reduce((s, o) => s + Number(o.allowance), 0);
 }
 
-function getSwipesForMonth(ym) {
-  return state.swipes.filter(s => s.billMonth === ym);
-}
-
 function calcMonthSummary(ym) {
   ensureMonthExists(ym);
   const rows = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
@@ -1157,8 +1269,8 @@ function calcMonthSummary(ym) {
   });
 
   const meta = state.monthMeta[ym] || { mumAmt: 7000, floorAmt: 3000 };
-  const swipes = getSwipesForMonth(ym);
-  const swipedTotal = Math.round(swipes.reduce((s, x) => s + (Number(x.amount) || 0), 0) * 100) / 100;
+  const cardRec = getMonthCardRecord(ym);
+  const swipedTotal = Math.round((cardRec.cards[0] + cardRec.cards[1] + cardRec.cards[2]) * 100) / 100;
   const poolAfterMum = Math.round((netSum - (Number(meta.mumAmt) || 0)) * 100) / 100;
   const floorAmt = Number(meta.floorAmt) || 0;
   const spendableCap = Math.round((poolAfterMum - floorAmt) * 100) / 100;
@@ -1174,7 +1286,7 @@ function calcMonthSummary(ym) {
     floorAmt,
     poolAfterMum,
     spendableCap,
-    swipes,
+    cardRec,
     swipedTotal,
     remaining,
     projectedKeep,
@@ -1243,8 +1355,18 @@ function renderCardTab() {
 
   document.getElementById("lblSwipedTop").textContent = `-${fmtNum(sum.swipedTotal).replace("-", "")}`;
   document.getElementById("lblRemaining").textContent = `${fmtNum(sum.remaining)} ✎`;
+  document.getElementById("lblRemaining").style.color = sum.remaining < 0 ? "#FB7185" : "var(--text)";
   document.getElementById("lblProjectedKeep").textContent = fmtNum(sum.projectedKeep);
   document.getElementById("lblFloorTag").textContent = fmtNum(sum.floorAmt);
+
+  // Sync 3 card names & saved amounts into the 3 input rows
+  for (let i = 0; i < 3; i++) {
+    document.getElementById("lblCardName" + i).textContent = state.cardNames[i] || `信用卡 ${i + 1}`;
+    const inp = document.getElementById("inpCard" + i);
+    const val = sum.cardRec.cards[i];
+    inp.value = val ? String(val) : "";
+  }
+  document.getElementById("inpCardsMemo").value = sum.cardRec.memo || "";
 
   const totalPool = Math.max(1, sum.poolAfterMum);
   const lockPct = Math.min(65, Math.max(8, (sum.floorAmt / totalPool) * 100));
@@ -1260,7 +1382,7 @@ function renderCardTab() {
   } else {
     fillEl.style.background = "linear-gradient(90deg,#10B981,#34D399)";
   }
-  document.getElementById("lblBarPct").textContent = `可簽剩 ${Math.round(usablePct)}%`;
+  document.getElementById("lblBarPct").textContent = sum.remaining < 0 ? "已超出底線" : `可簽剩 ${Math.round(usablePct)}%`;
 
   const isSplit = sum.rows.length > 1;
   document.getElementById("wfGross").textContent = `${isSplit ? "🔀 " : ""}${fmtNum(sum.baseGrossSum)} ✎`;
@@ -1282,46 +1404,192 @@ function renderCardTab() {
   saveBtn.className = "status-pill " + (sum.meta.saveDone ? "done" : "wait");
   saveBtn.textContent = sum.meta.saveDone ? `✅ 已儲起${sum.meta.saveDate ? " · " + sum.meta.saveDate : ""}` : "⏳ 未儲起";
 
-  document.getElementById("wfSwipes").textContent = `-${fmtNum(sum.swipedTotal)} (${sum.swipes.length}筆) ✎`;
-  updateLiveSwipeHint();
+  const activeCount = sum.cardRec.cards.filter(x => x > 0).length;
+  document.getElementById("wfCardSplitTag").textContent = activeCount > 0 ? `(${activeCount}張有數)` : "";
+  document.getElementById("wfSwipes").textContent = `-${fmtNum(sum.swipedTotal)} ✎`;
+  onCardInputLive();
 }
 
-function clearSwipeInputs() {
-  document.getElementById("inpSwipeAmt").value = "";
-  document.getElementById("inpSwipeMemo").value = "";
-  updateLiveSwipeHint();
-  document.getElementById("inpSwipeAmt").focus();
+function readThreeCardInputs() {
+  const c0 = Math.round(Math.max(0, parseCleanNum(document.getElementById("inpCard0").value)) * 100) / 100;
+  const c1 = Math.round(Math.max(0, parseCleanNum(document.getElementById("inpCard1").value)) * 100) / 100;
+  const c2 = Math.round(Math.max(0, parseCleanNum(document.getElementById("inpCard2").value)) * 100) / 100;
+  const total = Math.round((c0 + c1 + c2) * 100) / 100;
+  return { cards: [c0, c1, c2], total };
+}
+
+function onCardInputLive() {
+  const sum = calcMonthSummary(state.activeBillMonth);
+  const { total } = readThreeCardInputs();
+  const hint = document.getElementById("lblLiveHint");
+  const left = Math.round((sum.spendableCap - total) * 100) / 100;
+
+  if (left < -0.0001) {
+    hint.className = "live-hint danger";
+    hint.textContent = `三張卡合計：${fmtNum(total)} · 🛑 超出底線 ${fmtNum(Math.abs(left))}`;
+  } else {
+    hint.className = "live-hint ok";
+    hint.textContent = `三張卡合計：${fmtNum(total)} · 仲簽得：${fmtNum(left)} ✅`;
+  }
+}
+
+function clearSingleCard(idx) {
+  const inp = document.getElementById("inpCard" + idx);
+  if (!inp) return;
+  inp.value = "";
+  onCardInputLive();
+  inp.focus();
   haptic("tap");
 }
 
-function updateLiveSwipeHint() {
+function clearAllThreeCards() {
+  for (let i = 0; i < 3; i++) {
+    document.getElementById("inpCard" + i).value = "";
+  }
+  document.getElementById("inpCardsMemo").value = "";
+  onCardInputLive();
+  haptic("tap");
+  showToast("🧹 已清空 3 張卡輸入");
+}
+
+function saveThreeCardsMonth() {
+  const ym = state.activeBillMonth;
+  const sum = calcMonthSummary(ym);
+  const { cards, total } = readThreeCardInputs();
+  const memo = document.getElementById("inpCardsMemo").value.trim();
+
+  if (total > sum.spendableCap + 0.0001) {
+    const over = Math.round((total - Math.max(0, sum.spendableCap)) * 100) / 100;
+    const card = document.getElementById("swipeInputCard");
+    card.classList.remove("shake-err");
+    void card.offsetWidth;
+    card.classList.add("shake-err");
+    haptic("reject");
+    playRejectTone();
+
+    openModal("🛑 三張卡總消費超出底線", `
+      <div style="font-size:13.5px;line-height:1.65;">
+        <div>${state.cardNames[0]}：<b>${fmtNum(cards[0])}</b></div>
+        <div>${state.cardNames[1]}：<b>${fmtNum(cards[1])}</b></div>
+        <div>${state.cardNames[2]}：<b>${fmtNum(cards[2])}</b></div>
+        <div style="margin-top:5px;border-top:1px solid var(--border);padding-top:5px;">
+          三張卡合計：<b style="color:#FDA4AF;">${fmtNum(total)}</b>（上限 ${fmtNum(Math.max(0, sum.spendableCap))}）
+        </div>
+        <div>超出底線：<b style="color:#FB7185;">${fmtNum(over)}</b>（會動用 ${fmtNum(sum.floorAmt)} 保底儲蓄）</div>
+      </div>
+      <div class="modal-actions" style="flex-direction:column;">
+        <button type="button" class="btn-save" onclick="closeModal()">👌 唔儲存住，我再改下數</button>
+        <button type="button" class="btn-danger" onclick="commitThreeCardsNow(true)">⚠️ 照樣儲存實際卡數（記低超支）</button>
+      </div>
+    `, true);
+    return;
+  }
+
+  commitThreeCardsNow(false);
+}
+
+function commitThreeCardsNow(allowOver) {
+  const ym = state.activeBillMonth;
+  const prev = getMonthCardRecord(ym);
+  lastSavedCardsSnapshot = { ym, cards: [...prev.cards], memo: prev.memo };
+
+  const { cards, total } = readThreeCardInputs();
+  const memo = document.getElementById("inpCardsMemo").value.trim();
+
+  state.monthlyCards[ym] = { cards, memo };
+  // Keep legacy swipes array clean and in sync for backward compatibility
+  state.swipes = state.swipes.filter(s => s.billMonth !== ym);
+  cards.forEach((amt, idx) => {
+    if (amt > 0) {
+      state.swipes.push({
+        id: `sw_${ym}_${idx}`,
+        billMonth: ym,
+        amount: amt,
+        memo: state.cardNames[idx] || `信用卡 ${idx + 1}`,
+        date: getTodayStr()
+      });
+    }
+  });
+
+  saveAppState();
+  if (allowOver) closeModal();
+  haptic("tap");
+  renderAll();
+  showToast(`✅ 已儲存 ${ym} 三張卡合計 ${fmtNum(total)}`);
+}
+
+function revertThreeCardsMonth() {
+  const ym = state.activeBillMonth;
+  if (!lastSavedCardsSnapshot || lastSavedCardsSnapshot.ym !== ym) {
+    renderCardTab();
+    showToast("已還原至上次儲存數字");
+    return;
+  }
+  state.monthlyCards[ym] = {
+    cards: [...lastSavedCardsSnapshot.cards],
+    memo: lastSavedCardsSnapshot.memo
+  };
+  saveAppState();
+  haptic("tap");
+  renderAll();
+  showToast("↩️ 已復原上一組卡數");
+}
+
+function openCardNamesModal() {
+  openModal("✏️ 自訂 3 張信用卡名稱", `
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">設定後所有月份都會自動顯示呢 3 個卡名（例如 HSBC / SC / DBS）。</div>
+    <div style="margin-bottom:8px;">
+      <label class="field-lbl">第 1 張卡名稱</label>
+      <input type="text" class="inp" id="mCName0" value="${escHtml(state.cardNames[0] || "信用卡 1")}">
+    </div>
+    <div style="margin-bottom:8px;">
+      <label class="field-lbl">第 2 張卡名稱</label>
+      <input type="text" class="inp" id="mCName1" value="${escHtml(state.cardNames[1] || "信用卡 2")}">
+    </div>
+    <div>
+      <label class="field-lbl">第 3 張卡名稱</label>
+      <input type="text" class="inp" id="mCName2" value="${escHtml(state.cardNames[2] || "信用卡 3")}">
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      <button type="button" class="btn-save" onclick="saveCardNames()">💾 儲存卡名</button>
+    </div>
+  `);
+}
+
+function saveCardNames() {
+  state.cardNames = [
+    document.getElementById("mCName0").value.trim() || "信用卡 1",
+    document.getElementById("mCName1").value.trim() || "信用卡 2",
+    document.getElementById("mCName2").value.trim() || "信用卡 3"
+  ];
+  saveAppState();
+  closeModal();
+  renderAll();
+  showToast("✅ 已更新 3 張信用卡名稱");
+}
+
+function openCardBreakdownModal() {
   const sum = calcMonthSummary(state.activeBillMonth);
-  const raw = document.getElementById("inpSwipeAmt").value.trim();
-  const hint = document.getElementById("lblLiveHint");
-  if (!raw) {
-    hint.className = "live-hint";
-    hint.textContent = `最多夠簽：${fmtNum(Math.max(0, sum.remaining))}`;
-    return;
-  }
-  const val = parseCleanNum(raw);
-  if (val <= 0) {
-    hint.className = "live-hint";
-    hint.textContent = "請輸入大過 0 嘅銀碼";
-    return;
-  }
-  if (val > sum.remaining + 0.0001) {
-    const over = Math.round((val - Math.max(0, sum.remaining)) * 100) / 100;
-    hint.className = "live-hint danger";
-    hint.textContent = `🛑 超出底線 ${fmtNum(over)}！撳扣數會即刻攔截拒扣`;
-  } else {
-    const left = Math.round((sum.remaining - val) * 100) / 100;
-    hint.className = "live-hint ok";
-    hint.textContent = `扣後仲簽得：${fmtNum(left)} ✅`;
-  }
+  const c = sum.cardRec.cards;
+  openModal(`${sum.ym} 三張卡消費明細`, `
+    <div class="wf-row"><span>💳 ${escHtml(state.cardNames[0])}</span><b>${fmtNum(c[0])}</b></div>
+    <div class="wf-row"><span>💳 ${escHtml(state.cardNames[1])}</span><b>${fmtNum(c[1])}</b></div>
+    <div class="wf-row"><span>💳 ${escHtml(state.cardNames[2])}</span><b>${fmtNum(c[2])}</b></div>
+    <div class="wf-row" style="border-top:1px solid var(--border);margin-top:4px;padding-top:8px;">
+      <span style="font-weight:800;">三張卡總消費</span>
+      <b style="color:#FB7185;font-size:15px;">${fmtNum(sum.swipedTotal)}</b>
+    </div>
+    ${sum.cardRec.memo ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);">備註：${escHtml(sum.cardRec.memo)}</div>` : ""}
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="openCardNamesModal()">✎ 改卡名</button>
+      <button type="button" class="btn-save" onclick="closeModal()">完成</button>
+    </div>
+  `);
 }
 
 /* =========================================================================
-   5. CREDIT CARD SWIPE & HARD STOP REJECTION
+   5. CYCLE NAVIGATION & STATUS TOGGLES
    ========================================================================= */
 function stepCycle(delta) {
   const next = addMonths(state.activeBillMonth, delta);
@@ -1339,86 +1607,7 @@ function rolloverNextBill() {
   saveAppState();
   haptic("tap");
   renderAll();
-  showToast(`已轉簽 ${next} 帳單`);
-}
-
-function submitSwipe() {
-  const amtInput = document.getElementById("inpSwipeAmt");
-  const memoInput = document.getElementById("inpSwipeMemo");
-  const amt = Math.round(parseCleanNum(amtInput.value) * 100) / 100;
-  if (amt <= 0) {
-    showToast("請先輸入銀碼");
-    amtInput.focus();
-    return;
-  }
-  const sum = calcMonthSummary(state.activeBillMonth);
-  const maxAllowed = Math.max(0, sum.remaining);
-
-  if (amt > maxAllowed + 0.0001) {
-    const diff = Math.round((amt - maxAllowed) * 100) / 100;
-    const card = document.getElementById("swipeInputCard");
-    card.classList.remove("shake-err");
-    void card.offsetWidth;
-    card.classList.add("shake-err");
-    haptic("reject");
-    playRejectTone();
-
-    openModal("🛑 拒絕扣數", `
-      <div style="font-size:13.5px;line-height:1.65;">
-        <div>你想扣減：<b style="color:#FDA4AF;">${fmtNum(amt)}</b></div>
-        <div>最多夠簽：<b style="color:#34D399;">${fmtNum(maxAllowed)}</b>（死守 ${fmtNum(sum.floorAmt)} 底線）</div>
-        <div>超出底線：<b style="color:#FB7185;">${fmtNum(diff)}</b></div>
-        <div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.13);color:#34D399;font-weight:700;font-size:12.5px;">
-          ✅ 已即時攔截，餘額一毫子都無扣到！
-        </div>
-      </div>
-      <div class="modal-actions" style="flex-direction:column;">
-        <button type="button" class="btn-save" onclick="closeModal()">👌 收到，唔扣住</button>
-        ${maxAllowed > 0 ? `<button type="button" class="btn-danger" onclick="confirmCapSwipe(${maxAllowed})">✂️ 只扣剩餘額 (${fmtNum(maxAllowed)})</button>` : ""}
-      </div>
-    `, true);
-    return;
-  }
-
-  recordSwipe(amt, memoInput.value.trim());
-  amtInput.value = "";
-  memoInput.value = "";
-  renderAll();
-}
-
-function confirmCapSwipe(capAmt) {
-  const memo = document.getElementById("inpSwipeMemo").value.trim();
-  recordSwipe(capAmt, memo ? `${memo} (扣盡上限)` : "扣盡上限");
-  document.getElementById("inpSwipeAmt").value = "";
-  document.getElementById("inpSwipeMemo").value = "";
-  closeModal();
-  renderAll();
-}
-
-function recordSwipe(amount, memo) {
-  state.swipes.unshift({
-    id: "sw_" + Date.now(),
-    billMonth: state.activeBillMonth,
-    amount,
-    memo: memo || "",
-    date: getTodayStr()
-  });
-  saveAppState();
-  haptic("tap");
-  showToast(`已扣 ${fmtNum(amount)}`);
-}
-
-function undoLastSwipe() {
-  const idx = state.swipes.findIndex(s => s.billMonth === state.activeBillMonth);
-  if (idx === -1) {
-    showToast("今期未有扣數紀錄");
-    return;
-  }
-  const removed = state.swipes.splice(idx, 1)[0];
-  saveAppState();
-  haptic("tap");
-  renderAll();
-  showToast(`已復原 ${fmtNum(removed.amount)}`);
+  showToast(`已切換至 ${next} 帳單`);
 }
 
 function toggleMumPaid() {
@@ -1690,7 +1879,7 @@ function renderSheetTab() {
     hdrCard.style.display = "none";
     document.getElementById("lblSheetTitle").textContent = "按月合併糧單及 Keep";
     actBtns.innerHTML = `<button type="button" class="chip-btn" onclick="toggleShowOldRows()">${state.showOldRows ? "🔼 收起舊紀錄" : "🔽 展開舊紀錄"}</button>`;
-    trHead.innerHTML = `<th>月份</th><th>實收</th><th>卡數</th><th>Keep</th><th></th>`;
+    trHead.innerHTML = `<th>月份</th><th>實收</th><th>3張卡</th><th>Keep</th><th></th>`;
 
     const monthKeys = [...new Set(state.rows.filter(r => r.monthKey).map(r => r.monthKey))].sort();
     const visibleMonths = state.showOldRows ? monthKeys : monthKeys.filter(m => m >= "2026-11");
@@ -1895,15 +2084,21 @@ function buildOtMatrix() {
 }
 
 function buildCardMatrix() {
-  const header = ["帳單月份", "簽帳日期", "金額", "備註"];
+  const header = [
+    "帳單月份",
+    state.cardNames[0] || "信用卡 1",
+    state.cardNames[1] || "信用卡 2",
+    state.cardNames[2] || "信用卡 3",
+    "三張卡合計",
+    "備註"
+  ];
   const out = [header];
-  state.swipes.forEach(s => {
-    out.push([
-      s.billMonth || "",
-      s.date || "",
-      s.amount || 0,
-      s.memo || ""
-    ]);
+  const months = Object.keys(state.monthlyCards || {}).sort();
+  months.forEach(ym => {
+    const rec = getMonthCardRecord(ym);
+    const total = Math.round((rec.cards[0] + rec.cards[1] + rec.cards[2]) * 100) / 100;
+    if (total === 0 && !rec.memo && ym !== state.activeBillMonth) return;
+    out.push([ym, rec.cards[0], rec.cards[1], rec.cards[2], total, rec.memo]);
   });
   return out;
 }
@@ -1916,7 +2111,8 @@ function buildSettingsMatrix() {
     ["設定", "固定工作日", state.workConfig.workDays.join("|")],
     ["設定", "平日收工時間", state.workConfig.offTime],
     ["設定", "津貼觸發時間", state.workConfig.allowanceTime],
-    ["設定", "每日OT津貼", state.workConfig.allowanceAmt]
+    ["設定", "每日OT津貼", state.workConfig.allowanceAmt],
+    ["設定", "三張信用卡名稱", state.cardNames.join("|")]
   ];
   Object.entries(state.customHolidays || {}).forEach(([dt, name]) => {
     out.push(["自訂紅日", dt, name]);
@@ -2037,26 +2233,48 @@ function applyOtMatrix(matrix) {
 
 function applyCardMatrix(matrix) {
   if (!matrix || matrix.length < 1) return 0;
-  const imported = [];
-  for (let i = 1; i < matrix.length; i++) {
-    const row = matrix[i];
-    if (!row || !String(row[0] || "").trim()) continue;
-    const billMonth = String(row[0] || "").trim();
-    const date = String(row[1] || getTodayStr()).trim();
-    const amount = parseCleanNum(row[2]);
-    const memo = String(row[3] || "").trim();
-    if (amount === 0) continue;
-    ensureMonthExists(billMonth);
-    imported.push({
-      id: "sw_imp_" + i + "_" + Date.now(),
-      billMonth,
-      date,
-      amount,
-      memo
-    });
+  const hdr = matrix[0] || [];
+  const isThreeCardFormat = hdr.length >= 5 && String(hdr[4] || "").includes("合計");
+  let count = 0;
+
+  if (isThreeCardFormat) {
+    state.cardNames = [
+      String(hdr[1] || "").trim() || state.cardNames[0] || "信用卡 1",
+      String(hdr[2] || "").trim() || state.cardNames[1] || "信用卡 2",
+      String(hdr[3] || "").trim() || state.cardNames[2] || "信用卡 3"
+    ];
+    for (let i = 1; i < matrix.length; i++) {
+      const row = matrix[i];
+      const ym = String(row[0] || "").trim();
+      if (!ym) continue;
+      ensureMonthExists(ym);
+      state.monthlyCards[ym] = {
+        cards: [
+          Math.round(parseCleanNum(row[1]) * 100) / 100,
+          Math.round(parseCleanNum(row[2]) * 100) / 100,
+          Math.round(parseCleanNum(row[3]) * 100) / 100
+        ],
+        memo: String(row[5] || "").trim()
+      };
+      count++;
+    }
+  } else {
+    // Legacy single-swipe CSV compatibility
+    const tempSwipes = [];
+    for (let i = 1; i < matrix.length; i++) {
+      const row = matrix[i];
+      if (!row || !String(row[0] || "").trim()) continue;
+      const billMonth = String(row[0] || "").trim();
+      const amount = parseCleanNum(row[2]);
+      if (amount === 0) continue;
+      tempSwipes.push({ billMonth, amount, memo: String(row[3] || "").trim() });
+      count++;
+    }
+    state.monthlyCards = {};
+    state.swipes = tempSwipes;
+    state = normalizeAndMigrateState(state);
   }
-  state.swipes = imported;
-  return imported.length;
+  return count;
 }
 
 function applySettingsMatrix(matrix) {
@@ -2075,6 +2293,10 @@ function applySettingsMatrix(matrix) {
       else if (key === "平日收工時間" && val) state.workConfig.offTime = val;
       else if (key === "津貼觸發時間" && val) state.workConfig.allowanceTime = val;
       else if (key === "每日OT津貼") state.workConfig.allowanceAmt = parseCleanNum(val) || 120;
+      else if (key === "三張信用卡名稱" && val) {
+        const parts = val.split("|");
+        state.cardNames = [parts[0] || "信用卡 1", parts[1] || "信用卡 2", parts[2] || "信用卡 3"];
+      }
       count++;
     } else if (kind === "自訂紅日" && key) {
       newHolidays[key] = val || "特別假";
@@ -2117,7 +2339,7 @@ function exportGroupCsv(groupKey) {
 
 function exportAllXlsx() {
   const today = getTodayStr();
-  const fname = `SalarySafe-${today}.xlsx`;
+  const fname = `FinanceSafe-${today}.xlsx`;
   if (window.AndroidBridge && typeof window.AndroidBridge.exportExcelXlsx === "function") {
     const payload = JSON.stringify({
       salary: buildSalaryMatrix(),
@@ -2132,7 +2354,7 @@ function exportAllXlsx() {
 
 function exportFullJsonFile() {
   const today = getTodayStr();
-  const fname = `salary-safe-backup-${today}.json`;
+  const fname = `finance-backup-${today}.json`;
   const jsonStr = JSON.stringify(state);
   if (window.AndroidBridge && typeof window.AndroidBridge.exportTextFile === "function") {
     window.AndroidBridge.exportTextFile(jsonStr, fname);
@@ -2170,20 +2392,11 @@ function handleWebFilePicked(ev) {
   reader.readAsText(file, "UTF-8");
 }
 
-/**
- * Heals pasted text > 4,000 chars:
- * - Strips markdown ```json fences
- * - Stitches multi-part [PART 1/N] chunks in order
- * - Removes accidental newlines inside JSON string/key tokens
- */
 function healAndParseBackupJson(rawText) {
   let txt = String(rawText || "").trim();
   if (!txt) return null;
-
-  // Strip markdown code fences if user copied ```json ... ```
   txt = txt.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
 
-  // Support multi-part chunk stitching: [PART 1/3] ... [PART 2/3] ...
   if (/\[PART\s*\d+\/\d+\]/i.test(txt)) {
     const partRegex = /\[PART\s*(\d+)\/(\d+)\]\s*([\s\S]*?)(?=\[PART\s*\d+\/\d+\]|$)/gi;
     const partsMap = {};
@@ -2197,11 +2410,9 @@ function healAndParseBackupJson(rawText) {
     }
   }
 
-  // First try direct JSON parse
   try {
     return JSON.parse(txt);
   } catch (e1) {
-    // Heal accidental line breaks inside JSON keys/strings (e.g. "mumPa\n\nd" -> "mumPaid")
     const healed = txt.replace(/[\r\n]+/g, "");
     return JSON.parse(healed);
   }
@@ -2217,7 +2428,7 @@ window.onNativeGroupFileImported = function(groupKey, payloadJson) {
       const cSheet = pkg.sheets["Card_卡數"] || pkg.sheets["Card"] || pkg.sheets["Sheet3"];
       if (sSheet && sSheet.length > 1) msgParts.push(`糧單 ${applySalaryMatrix(sSheet)} 行`);
       if (oSheet && oSheet.length >= 1) msgParts.push(`OT ${applyOtMatrix(oSheet)} 筆`);
-      if (cSheet && cSheet.length >= 1) msgParts.push(`卡數 ${applyCardMatrix(cSheet)} 筆`);
+      if (cSheet && cSheet.length >= 1) msgParts.push(`卡數 ${applyCardMatrix(cSheet)} 個月`);
       saveAppState();
       onOtDateChange(false);
       closeModal();
@@ -2230,7 +2441,7 @@ window.onNativeGroupFileImported = function(groupKey, payloadJson) {
     if (groupKey === "json" || text.startsWith("{") || text.startsWith("```") || /\[PART\s*\d+\/\d+\]/i.test(text)) {
       const parsed = healAndParseBackupJson(text);
       if (parsed && (Array.isArray(parsed.rows) || Array.isArray(parsed.contracts) || Array.isArray(parsed.otLogs))) {
-        state = Object.assign(buildDefaultState(), parsed);
+        state = normalizeAndMigrateState(parsed);
         saveAppState();
         onOtDateChange(false);
         closeModal();
@@ -2253,7 +2464,7 @@ window.onNativeGroupFileImported = function(groupKey, payloadJson) {
       label = `OT 紀錄 (${updated} 筆)`;
     } else if (groupKey === "card") {
       updated = applyCardMatrix(matrix);
-      label = `卡數明細 (${updated} 筆)`;
+      label = `卡數 (${updated} 筆)`;
     } else if (groupKey === "settings") {
       updated = applySettingsMatrix(matrix);
       label = `設定及紅日 (${updated} 項)`;
@@ -2294,7 +2505,6 @@ function copyBackupText() {
     showToast("目前框內冇內容可複製");
     return;
   }
-  // Use native Android ClipboardManager first to bypass any WebView/keyboard 4000-char cap!
   if (window.AndroidBridge && typeof window.AndroidBridge.copyToClipboard === "function") {
     const ok = window.AndroidBridge.copyToClipboard(fullText);
     if (ok) {
@@ -2329,14 +2539,12 @@ function copyBackupChunk(chunkIdx, totalChunks) {
 
 async function nativePasteAndRestore() {
   let clipText = "";
-  // 1. Read directly from Android system ClipboardManager (bypasses Samsung Keyboard 4000-char tray limit!)
   try {
     if (window.AndroidBridge && typeof window.AndroidBridge.readFromClipboard === "function") {
       clipText = window.AndroidBridge.readFromClipboard() || "";
     }
   } catch (e) {}
 
-  // 2. Fallback to browser clipboard API if native bridge not present
   if (!clipText && navigator.clipboard && navigator.clipboard.readText) {
     try { clipText = await navigator.clipboard.readText(); } catch (e) {}
   }
@@ -2472,8 +2680,8 @@ function openBackupModal() {
 
     <div class="bk-group">
       <div class="bk-hdr">
-        <span class="bk-title">💳 信用卡簽帳 (Card CSV)</span>
-        <span class="bk-count">共 ${state.swipes.length} 筆</span>
+        <span class="bk-title">💳 3 張信用卡月結 (Card CSV)</span>
+        <span class="bk-count">共 ${Object.keys(state.monthlyCards || {}).length} 個月</span>
       </div>
       <div class="bk-btns">
         <button type="button" class="bk-btn-exp" onclick="exportGroupCsv('card')">📤 匯出 Card</button>
@@ -2618,7 +2826,7 @@ function openOverrideBalanceModal() {
   openModal("直接指定仲簽得餘額", `
     <label class="field-lbl">設定目前仲簽得 ($)</label>
     <input type="text" inputmode="decimal" class="inp" id="mTargetRem" value="${sum.remaining}">
-    <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">系統會自動新增一筆調整差額，保底 ${fmtNum(sum.floorAmt)} 維持不變。</div>
+    <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">系統會自動將差額計入第 3 張卡，保底 ${fmtNum(sum.floorAmt)} 維持不變。</div>
     <div class="modal-actions">
       <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
       <button type="button" class="btn-save" onclick="applyOverrideBalance()">⚡ 套用</button>
@@ -2632,66 +2840,17 @@ function applyOverrideBalance() {
     showToast("唔可以低過 $0（會穿儲錢底線）");
     return;
   }
-  const sum = calcMonthSummary(state.activeBillMonth);
-  const deltaSwipe = Math.round((sum.remaining - target) * 100) / 100;
-  if (Math.abs(deltaSwipe) > 0.001) {
-    state.swipes.unshift({
-      id: "sw_adj_" + Date.now(),
-      billMonth: state.activeBillMonth,
-      amount: deltaSwipe,
-      memo: "手動調整餘額",
-      date: getTodayStr()
-    });
-    saveAppState();
-  }
+  const ym = state.activeBillMonth;
+  const sum = calcMonthSummary(ym);
+  const targetTotalCard = Math.max(0, Math.round((sum.spendableCap - target) * 100) / 100);
+  const c0 = sum.cardRec.cards[0];
+  const c1 = sum.cardRec.cards[1];
+  const c2 = Math.max(0, Math.round((targetTotalCard - c0 - c1) * 100) / 100);
+  state.monthlyCards[ym] = { cards: [c0, c1, c2], memo: sum.cardRec.memo };
+  saveAppState();
   closeModal();
   renderAll();
   showToast("已更新仲簽得餘額");
-}
-
-function openSwipesListModal() {
-  const ym = state.activeBillMonth;
-  const list = getSwipesForMonth(ym);
-  const nextYm = addMonths(ym, 1);
-  const rowsHtml = list.length === 0
-    ? `<div style="text-align:center;color:var(--muted);padding:16px;">今期未有簽帳紀錄</div>`
-    : list.map(s => `
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);gap:6px;">
-        <div>
-          <div style="font-weight:700;">${fmtNum(s.amount)} <span style="font-weight:400;color:var(--muted);font-size:12px;">${escHtml(s.memo)}</span></div>
-          <div style="font-size:11px;color:var(--muted);">${s.date}</div>
-        </div>
-        <div style="display:flex;gap:5px;">
-          <button type="button" class="chip-btn" onclick="moveSwipeMonth('${s.id}','${nextYm}')">↪️ ${nextYm.slice(5)}月</button>
-          <button type="button" class="chip-btn" style="color:#FDA4AF;" onclick="deleteSwipe('${s.id}')">🗑️</button>
-        </div>
-      </div>
-    `).join("");
-
-  openModal(`${ym} 已簽明細`, `
-    <div style="max-height:55vh;overflow-y:auto;">${rowsHtml}</div>
-    <div class="modal-actions">
-      <button type="button" class="btn-save" onclick="closeModal()">完成</button>
-    </div>
-  `);
-}
-
-function moveSwipeMonth(id, targetYm) {
-  const s = state.swipes.find(x => x.id === id);
-  if (!s) return;
-  ensureMonthExists(targetYm);
-  s.billMonth = targetYm;
-  saveAppState();
-  openSwipesListModal();
-  renderAll();
-  showToast(`已搬去 ${targetYm}`);
-}
-
-function deleteSwipe(id) {
-  state.swipes = state.swipes.filter(x => x.id !== id);
-  saveAppState();
-  openSwipesListModal();
-  renderAll();
 }
 
 function openMonthIncomeEditor(ym) {
