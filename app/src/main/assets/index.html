@@ -1058,7 +1058,7 @@ function buildDefaultState() {
       { id: "r_2609", contractId: "c1", monthKey: "2026-09", label: "2026-09", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 342, netOverride: null, pastNoTrack: true },
       { id: "r_2610", contractId: "c1", monthKey: "2026-10", label: "2026-10", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 114, netOverride: null, pastNoTrack: true },
       { id: "r_2611_c1", contractId: "c1", monthKey: "2026-11", label: "2026-11 (舊約)", periodNote: "1–12/11 (12日)", gross: 10600, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null, splitDay: 13 },
-      { id: "r_grat_c1", contractId: "c1", monthKey: "", label: "End contract Gratuity", periodNote: "約滿酬金", gross: 0, mpfMode: "none", mpfCustom: 0, extraNet: 0, netOverride: null, isGratuity: true },
+      { id: "r_grat_c1", contractId: "c1", monthKey: "2026-11", label: "End contract Gratuity", periodNote: "約滿酬金", gross: 0, mpfMode: "cap1500", mpfCustom: 0, extraNet: 0, netOverride: null, isGratuity: true },
       { id: "r_2611_c2", contractId: "c2", monthKey: "2026-11", label: "2026-11 (新約)", periodNote: "13–30/11 (18日)", gross: 16458, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null, splitDay: 13 },
       { id: "r_2612_c2", contractId: "c2", monthKey: "2026-12", label: "2026-12", periodNote: "", gross: 27430, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null }
     ],
@@ -1082,6 +1082,22 @@ function normalizeAndMigrateState(rawObj) {
   }
   if (!st.monthlyCards || typeof st.monthlyCards !== "object") {
     st.monthlyCards = {};
+  }
+  if (Array.isArray(st.rows) && Array.isArray(st.contracts)) {
+    st.rows.forEach(r => {
+      if (r && (r.isGratuity || /gratuity|酬金/i.test(r.label || ""))) {
+        r.isGratuity = true;
+        if (!r.monthKey) {
+          const c = st.contracts.find(x => x.id === r.contractId);
+          if (c && c.endDate && c.endDate.length >= 7) {
+            r.monthKey = c.endDate.slice(0, 7);
+          }
+        }
+        if (r.mpfMode === "none" && Number(r.gross) > 0) {
+          r.mpfMode = "cap1500";
+        }
+      }
+    });
   }
   if (Array.isArray(st.swipes) && st.swipes.length > 0) {
     const grouped = {};
@@ -1231,10 +1247,109 @@ function getMonthCardRecord(ym) {
   };
 }
 
+function getRowEffectiveMonth(row) {
+  if (!row) return "";
+  if (row.monthKey) return row.monthKey;
+  if (row.isGratuity) {
+    const c = state.contracts.find(x => x.id === row.contractId);
+    if (c && c.endDate && c.endDate.length >= 7) return c.endDate.slice(0, 7);
+  }
+  return "";
+}
+
+function getOtGrossForMonth(ym) {
+  return state.otLogs
+    .filter(o => o.targetMonth === ym && o.allowance > 0)
+    .reduce((s, o) => s + Number(o.allowance), 0);
+}
+
+/**
+ * Calculates figures for all rows in month `ym` together (salary + OT + end-of-contract gratuity),
+ * automatically enforcing Hong Kong's statutory $1,500 monthly MPF cap across the whole month!
+ */
+function calcMonthRowsFigures(ym, overrideRowsList) {
+  const monthRows = overrideRowsList || state.rows.filter(r => getRowEffectiveMonth(r) === ym);
+  const otGross = ym ? getOtGrossForMonth(ym) : 0;
+  const salaryRows = monthRows.filter(r => !r.isGratuity);
+  const otTargetRow = salaryRows.length > 0 ? salaryRows[salaryRows.length - 1] : (monthRows[monthRows.length - 1] || null);
+
+  let eligibleGrossSum = 0;
+  let hasPct5 = false;
+  const enriched = monthRows.map(r => {
+    const otShare = (otTargetRow && r.id === otTargetRow.id) ? otGross : 0;
+    const grossTotal = Math.round(((Number(r.gross) || 0) + otShare) * 100) / 100;
+    const mode = r.mpfMode || "pct5";
+    if (mode === "pct5" || mode === "cap1500") {
+      eligibleGrossSum = Math.round((eligibleGrossSum + grossTotal) * 100) / 100;
+      if (mode === "pct5") hasPct5 = true;
+    }
+    return { row: r, otShare, grossTotal, mode };
+  });
+
+  let totalStatutoryMpf = 0;
+  if (eligibleGrossSum > 0) {
+    if (!hasPct5 && eligibleGrossSum < 7100) {
+      totalStatutoryMpf = 0;
+    } else {
+      totalStatutoryMpf = Math.min(1500, Math.round(eligibleGrossSum * 0.05 * 100) / 100);
+    }
+  }
+
+  let remMpf = totalStatutoryMpf;
+  const byId = {};
+  const list = enriched.map(item => {
+    const r = item.row;
+    let mpf = 0;
+    let standaloneMpf = 0;
+    if (item.mode === "pct5" || item.mode === "cap1500") {
+      const raw5 = Math.round(item.grossTotal * 0.05 * 100) / 100;
+      standaloneMpf = (item.mode === "cap1500" && item.grossTotal < 7100) ? 0 : Math.min(1500, raw5);
+      mpf = Math.min(remMpf, raw5);
+      remMpf = Math.round((remMpf - mpf) * 100) / 100;
+    } else if (item.mode === "custom") {
+      mpf = Number(r.mpfCustom) || 0;
+      standaloneMpf = mpf;
+    } else {
+      mpf = 0;
+      standaloneMpf = 0;
+    }
+
+    const baseAfterMpf = Math.round((item.grossTotal - mpf + (Number(r.extraNet) || 0)) * 100) / 100;
+    const net = (r.netOverride !== null && r.netOverride !== undefined && r.netOverride !== "")
+      ? Number(r.netOverride)
+      : baseAfterMpf;
+
+    const standaloneBaseNet = Math.round((item.grossTotal - standaloneMpf + (Number(r.extraNet) || 0)) * 100) / 100;
+    const standaloneNet = (r.netOverride !== null && r.netOverride !== undefined && r.netOverride !== "")
+      ? Number(r.netOverride)
+      : standaloneBaseNet;
+
+    const fig = {
+      row: r,
+      otShare: item.otShare,
+      grossTotal: item.grossTotal,
+      mpf,
+      net,
+      standaloneMpf,
+      standaloneNet,
+      isCapped1500: (eligibleGrossSum * 0.05 > 1500.001) && (item.mode === "pct5" || item.mode === "cap1500")
+    };
+    if (r.id) byId[r.id] = fig;
+    return fig;
+  });
+
+  return { list, byId, totalStatutoryMpf, eligibleGrossSum };
+}
+
 function calcRowFigures(row, dynamicOtGross) {
+  const ym = getRowEffectiveMonth(row);
+  if (ym && row.id && dynamicOtGross === undefined) {
+    const res = calcMonthRowsFigures(ym);
+    if (res.byId[row.id]) return res.byId[row.id];
+  }
   const grossTotal = (Number(row.gross) || 0) + (dynamicOtGross || 0);
   let mpf = 0;
-  if (row.mpfMode === "pct5") mpf = Math.round(grossTotal * 0.05 * 100) / 100;
+  if (row.mpfMode === "pct5") mpf = Math.min(1500, Math.round(grossTotal * 0.05 * 100) / 100);
   else if (row.mpfMode === "cap1500") mpf = grossTotal < 7100 ? 0 : Math.min(1500, Math.round(grossTotal * 0.05 * 100) / 100);
   else if (row.mpfMode === "custom") mpf = Number(row.mpfCustom) || 0;
   else mpf = 0;
@@ -1246,26 +1361,23 @@ function calcRowFigures(row, dynamicOtGross) {
   return { grossTotal, mpf, net };
 }
 
-function getOtGrossForMonth(ym) {
-  return state.otLogs
-    .filter(o => o.targetMonth === ym && o.allowance > 0)
-    .reduce((s, o) => s + Number(o.allowance), 0);
-}
-
 function calcMonthSummary(ym) {
   ensureMonthExists(ym);
-  const rows = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
+  const allMonthRows = state.rows.filter(r => getRowEffectiveMonth(r) === ym);
+  const salaryRows = allMonthRows.filter(r => !r.isGratuity);
   const otGross = getOtGrossForMonth(ym);
+  const pack = calcMonthRowsFigures(ym, allMonthRows);
+
   let baseGrossSum = 0;
   let mpfSum = 0;
   let netSum = 0;
+  let gratNetSum = 0;
 
-  rows.forEach((r, idx) => {
-    const otShare = (idx === rows.length - 1) ? otGross : 0;
-    const f = calcRowFigures(r, otShare);
-    baseGrossSum += Number(r.gross) || 0;
+  pack.list.forEach(f => {
+    baseGrossSum += Number(f.row.gross) || 0;
     mpfSum += f.mpf;
     netSum += f.net;
+    if (f.row.isGratuity) gratNetSum += f.net;
   });
 
   const meta = state.monthMeta[ym] || { mumAmt: 7000, floorAmt: 3000 };
@@ -1275,13 +1387,25 @@ function calcMonthSummary(ym) {
   const floorAmt = Number(meta.floorAmt) || 0;
   const spendableCap = Math.round((poolAfterMum - floorAmt) * 100) / 100;
   const remaining = Math.round((spendableCap - swipedTotal) * 100) / 100;
-  const projectedKeep = (meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined)
-    ? Number(meta.settledKeepOverride)
-    : Math.round((floorAmt + remaining) * 100) / 100;
+
+  let projectedKeep;
+  if (meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined) {
+    projectedKeep = meta.keepIncludesGratuity
+      ? Number(meta.settledKeepOverride)
+      : Math.round((Number(meta.settledKeepOverride) + gratNetSum) * 100) / 100;
+  } else {
+    projectedKeep = Math.round((floorAmt + remaining) * 100) / 100;
+  }
 
   return {
-    ym, rows, baseGrossSum, otGross, mpfSum: Math.round(mpfSum * 100) / 100,
+    ym,
+    rows: salaryRows,
+    allMonthRows,
+    baseGrossSum: Math.round(baseGrossSum * 100) / 100,
+    otGross,
+    mpfSum: Math.round(mpfSum * 100) / 100,
     netSum: Math.round(netSum * 100) / 100,
+    gratNetSum: Math.round(gratNetSum * 100) / 100,
     mumAmt: Number(meta.mumAmt) || 0,
     floorAmt,
     poolAfterMum,
@@ -1881,18 +2005,22 @@ function renderSheetTab() {
     actBtns.innerHTML = `<button type="button" class="chip-btn" onclick="toggleShowOldRows()">${state.showOldRows ? "🔼 收起舊紀錄" : "🔽 展開舊紀錄"}</button>`;
     trHead.innerHTML = `<th>月份</th><th>實收</th><th>3張卡</th><th>Keep</th><th></th>`;
 
-    const monthKeys = [...new Set(state.rows.filter(r => r.monthKey).map(r => r.monthKey))].sort();
+    const monthKeys = [...new Set(state.rows.map(r => getRowEffectiveMonth(r)).filter(Boolean))].sort();
     const visibleMonths = state.showOldRows ? monthKeys : monthKeys.filter(m => m >= "2026-11");
 
     tbBody.innerHTML = visibleMonths.map(ym => {
       const isPast = ym <= "2026-10";
       const sum = calcMonthSummary(ym);
       const isSplit = sum.rows.length > 1;
+      const hasGrat = sum.gratNetSum > 0;
       const keepCell = isPast ? "—" : fmtNum(sum.projectedKeep);
       const cardCell = isPast ? "—" : (ym === "2026-11" && sum.swipedTotal === 0 ? "—" : fmtNum(sum.swipedTotal));
       const keepColor = isPast ? "var(--muted)" : (sum.projectedKeep > sum.floorAmt ? "var(--green)" : "var(--text)");
+      const badge = isSplit
+        ? `<span style="color:var(--blue);font-size:11px;">🔀雙約${hasGrat ? "+酬金" : ""}</span>`
+        : (hasGrat ? '<span style="color:#34D399;font-size:11px;">🎁含酬金</span>' : "");
       return `<tr class="row-click" onclick="openMonthIncomeEditor('${ym}')">
-        <td><b>${ym}</b> ${isSplit ? '<span style="color:var(--blue);font-size:11px;">🔀雙約</span>' : ""}</td>
+        <td><b>${ym}</b> ${badge}</td>
         <td class="amt">${fmtNum(sum.netSum)}</td>
         <td class="amt" style="color:var(--muted);">${cardCell}</td>
         <td class="amt" style="color:${keepColor};font-weight:700;">${keepCell}</td>
@@ -1925,38 +2053,69 @@ function renderSheetTab() {
 
   let cRows = state.rows.filter(r => r.contractId === contract.id);
   if (!state.showOldRows) {
-    cRows = cRows.filter(r => !r.monthKey || r.monthKey >= "2026-11");
+    cRows = cRows.filter(r => {
+      const effYm = getRowEffectiveMonth(r);
+      return !effYm || effYm >= "2026-11";
+    });
   }
 
   tbBody.innerHTML = cRows.map(r => {
-    const siblings = r.monthKey ? state.rows.filter(x => x.monthKey === r.monthKey && !x.isGratuity) : [];
-    const isSplit = siblings.length > 1;
-    const isLastSibling = !r.monthKey || siblings[siblings.length - 1]?.id === r.id;
-    const otGross = (r.monthKey && isLastSibling) ? getOtGrossForMonth(r.monthKey) : 0;
-    const fig = calcRowFigures(r, otGross);
-    const extraDisplay = (Number(r.extraNet) || 0) + Math.round(otGross * (r.mpfMode === "none" ? 1 : 0.95) * 100) / 100;
+    const effYm = getRowEffectiveMonth(r);
+    const siblings = effYm ? state.rows.filter(x => getRowEffectiveMonth(x) === effYm && !x.isGratuity) : [];
+    const isSplit = !r.isGratuity && siblings.length > 1;
+    const isLastSibling = !effYm || siblings[siblings.length - 1]?.id === r.id;
+    const fig = calcRowFigures(r);
+    const otShare = fig.otShare || 0;
+    const extraDisplay = (Number(r.extraNet) || 0) + Math.round(otShare * (r.mpfMode === "none" ? 1 : 0.95) * 100) / 100;
 
     let keepStr = "—";
     if (r.isGratuity) {
-      keepStr = fig.net > 0 ? fmtNum(fig.net) : "—";
-    } else if (r.monthKey >= "2026-11" && !r.pastNoTrack) {
-      const mSum = calcMonthSummary(r.monthKey);
+      keepStr = (fig.grossTotal > 0 && effYm >= "2026-11") ? "↑合併" : "—";
+    } else if (effYm >= "2026-11" && !r.pastNoTrack) {
+      const mSum = calcMonthSummary(effYm);
       keepStr = isSplit ? (isLastSibling ? fmtNum(mSum.projectedKeep) : "↑合併") : fmtNum(mSum.projectedKeep);
     }
 
-    const clickAction = isSplit ? `openSplitMonthModal('${r.monthKey}')` : `openRowEditor('${r.id}','${contract.id}')`;
+    const clickAction = isSplit ? `openSplitMonthModal('${effYm}')` : `openRowEditor('${r.id}','${contract.id}')`;
+    let mpfSub = "免MPF";
+    if (r.mpfMode === "none") {
+      mpfSub = "免MPF";
+    } else if (fig.mpf > 0) {
+      mpfSub = fig.isCapped1500 && fig.mpf < Math.round(fig.grossTotal * 0.05 * 100) / 100
+        ? `扣MPF ${fmtNum(fig.mpf)} (上限餘額)`
+        : `扣MPF ${fmtNum(fig.mpf)}`;
+    } else if (fig.isCapped1500) {
+      mpfSub = "全月已封頂$1,500 (扣$0)";
+    }
+
     return `<tr class="row-click" onclick="${clickAction}">
       <td>
         <b>${escHtml(r.label)}</b>
-        ${r.periodNote ? `<div style="font-size:11px;color:var(--muted);">${escHtml(r.periodNote)}</div>` : ""}
+        ${r.periodNote ? `<div style="font-size:11px;color:var(--muted);">${escHtml(r.periodNote)}${effYm && r.isGratuity ? " · 撈埋" + effYm + "出" : ""}</div>` : ""}
       </td>
       <td class="amt">${fmtNum(fig.grossTotal)}</td>
-      <td class="amt" style="font-weight:700;">${fmtNum(fig.net)}</td>
+      <td class="amt" style="font-weight:700;">${fmtNum(fig.net)}<div style="font-size:10.5px;color:var(--muted);font-weight:400;">${mpfSub}</div></td>
       <td class="amt" style="color:var(--blue);">${r.mpfMode === "none" && !r.isGratuity && extraDisplay === 0 ? "No MPF" : fmtNum(extraDisplay)}</td>
       <td class="amt" style="color:${keepStr.startsWith("$") && keepStr !== "$0" ? "var(--green)" : "var(--muted)"};font-weight:700;">${keepStr}</td>
       <td style="color:var(--blue);">${isSplit ? "🔀" : "✎"}</td>
     </tr>`;
   }).join("");
+
+  // Show combined payout summary row at bottom if this contract touches a multi-row month (e.g. 2026-11 split + gratuity)
+  const touchedMonths = [...new Set(cRows.map(r => getRowEffectiveMonth(r)).filter(Boolean))];
+  const pooledNotices = touchedMonths.map(ym => {
+    const mSum = calcMonthSummary(ym);
+    if (mSum.allMonthRows.length <= 1) return "";
+    const totalGross = mSum.baseGrossSum + mSum.otGross;
+    return `<tr style="background:rgba(16,185,129,0.08);border-top:1px solid rgba(16,185,129,0.35);">
+      <td colspan="6" style="white-space:normal;font-size:12px;line-height:1.5;padding:9px 8px;">
+        🔗 <b style="color:#34D399;">${ym} 撈埋出糧合計</b>：總收入 <b>${fmtNum(totalGross)}</b> − 全月 MPF <b style="color:#FCA5A5;">${fmtNum(mSum.mpfSum)}</b>${mSum.mpfSum >= 1500 ? " (撈埋過$30,000上限封頂)" : ""} ＝ 實收 <b style="color:#34D399;font-size:13.5px;">${fmtNum(mSum.netSum)}</b>
+      </td>
+    </tr>`;
+  }).filter(Boolean).join("");
+  if (pooledNotices) {
+    tbBody.innerHTML += pooledNotices;
+  }
 }
 
 function selectSheetSub(id) {
@@ -2863,25 +3022,32 @@ function openMonthIncomeEditor(ym) {
 }
 
 function openSplitMonthModal(ym) {
-  const rows = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
+  const rows = state.rows.filter(r => getRowEffectiveMonth(r) === ym && !r.isGratuity);
   if (rows.length < 2) return openMonthIncomeEditor(ym);
   const rOld = rows[0];
   const rNew = rows[1];
+  const rGrat = state.rows.find(r => r.isGratuity && (getRowEffectiveMonth(r) === ym || r.contractId === rOld.contractId)) || null;
   const cOld = state.contracts.find(c => c.id === rOld.contractId) || state.contracts[0];
   const cNew = state.contracts.find(c => c.id === rNew.contractId) || state.contracts[1] || cOld;
   const totalDays = daysInMonth(ym);
   const splitDay = rNew.splitDay || 13;
   const meta = state.monthMeta[ym] || { mumAmt: 7000, settledKeepOverride: null };
 
-  openModal(`🔀 ${ym} 跨合約一齊改`, `
+  const curMpfMode = (rOld.mpfMode === "none" && rNew.mpfMode === "none") ? "none" : "pct5";
+  const gratVal = rGrat ? (Number(rGrat.gross) || 0) : 0;
+
+  openModal(`🔀 ${ym} 跨合約及酬金一齊改`, `
     <div class="form-grid-2" style="margin-bottom:8px;">
       <div>
         <label class="field-lbl">新約生效日 (1–${totalDays})</label>
         <input type="text" inputmode="numeric" class="inp" id="spDay" value="${splitDay}" oninput="previewSplitCalc('${ym}')">
       </div>
       <div>
-        <label class="field-lbl">全月實際 Keep 覆寫 (留空自動)</label>
-        <input type="text" inputmode="decimal" class="inp" id="spKeepOv" value="${meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined ? meta.settledKeepOverride : ""}" placeholder="例如 0">
+        <label class="field-lbl">全月 MPF 規則（自動全月封頂）</label>
+        <select class="inp" id="spMpfMode" onchange="previewSplitCalc('${ym}')">
+          <option value="pct5" ${curMpfMode !== "none" ? "selected" : ""}>5% MPF（全月上限 $1,500）</option>
+          <option value="none" ${curMpfMode === "none" ? "selected" : ""}>免供 MPF ($0)</option>
+        </select>
       </div>
     </div>
     <div class="form-grid-2" style="margin-bottom:8px;">
@@ -2894,46 +3060,81 @@ function openSplitMonthModal(ym) {
         <input type="text" inputmode="decimal" class="inp" id="spNewBase" value="${cNew.baseSalary}" oninput="previewSplitCalc('${ym}')">
       </div>
     </div>
+    <div class="form-grid-2" style="margin-bottom:8px;">
+      <div>
+        <label class="field-lbl">🎁 約滿酬金 Gratuity ($)</label>
+        <input type="text" inputmode="decimal" class="inp" id="spGratGross" value="${gratVal}" oninput="previewSplitCalc('${ym}')" placeholder="例如 31800">
+      </div>
+      <div>
+        <label class="field-lbl">全月實際 Keep 覆寫 (留空自動)</label>
+        <input type="text" inputmode="decimal" class="inp" id="spKeepOv" value="${meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined ? meta.settledKeepOverride : ""}" placeholder="例如 30300">
+      </div>
+    </div>
     <div id="spPreviewBox" style="padding:9px;border-radius:9px;background:#090E18;border:1px solid var(--border);font-size:12.5px;line-height:1.6;"></div>
+    <div style="display:flex;gap:6px;margin-top:8px;">
+      <button type="button" class="chip-btn" style="flex:1;text-align:center;font-size:11.5px;" onclick="openRowEditor('${rOld.id}','${rOld.contractId}')">✎ 單獨改舊約行</button>
+      <button type="button" class="chip-btn" style="flex:1;text-align:center;font-size:11.5px;" onclick="openRowEditor('${rNew.id}','${rNew.contractId}')">✎ 單獨改新約行</button>
+    </div>
     <div class="modal-actions">
       <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
-      <button type="button" class="btn-save" onclick="saveSplitMonth('${ym}','${rOld.id}','${rNew.id}')">💾 一鍵分拆儲存</button>
+      <button type="button" class="btn-save" onclick="saveSplitMonth('${ym}','${rOld.id}','${rNew.id}','${rGrat ? rGrat.id : ""}')">💾 一鍵合併儲存</button>
     </div>
   `);
   previewSplitCalc(ym);
 }
 
 function previewSplitCalc(ym) {
-  const rows = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
-  const rOld = rows[0] || { mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null };
-  const rNew = rows[1] || { mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null };
+  const rows = state.rows.filter(r => getRowEffectiveMonth(r) === ym && !r.isGratuity);
+  const rOld = rows[0] || { id: "tmp_old", extraNet: 0, netOverride: null };
+  const rNew = rows[1] || { id: "tmp_new", extraNet: 0, netOverride: null };
+  const rGrat = state.rows.find(r => r.isGratuity && (getRowEffectiveMonth(r) === ym || r.contractId === rOld.contractId));
   const totalDays = daysInMonth(ym);
   const sDay = Math.min(totalDays, Math.max(2, Math.round(parseCleanNum(document.getElementById("spDay").value) || 13)));
   const oldDays = sDay - 1;
   const newDays = totalDays - oldDays;
   const oldBase = parseCleanNum(document.getElementById("spOldBase").value);
   const newBase = parseCleanNum(document.getElementById("spNewBase").value);
+  const gratGross = Math.max(0, parseCleanNum(document.getElementById("spGratGross").value));
+  const mpfMode = document.getElementById("spMpfMode").value || "pct5";
   const otGross = getOtGrossForMonth(ym);
+
   const oldGross = Math.round((oldBase * oldDays / totalDays) * 100) / 100;
   const newGrossBase = Math.round((newBase * newDays / totalDays) * 100) / 100;
-  const oldFig = calcRowFigures(Object.assign({}, rOld, { gross: oldGross }), 0);
-  const newFig = calcRowFigures(Object.assign({}, rNew, { gross: newGrossBase }), otGross);
+
+  const simList = [
+    Object.assign({}, rOld, { gross: oldGross, mpfMode }),
+    Object.assign({}, rNew, { gross: newGrossBase, mpfMode })
+  ];
+  if (gratGross > 0 || rGrat) {
+    simList.push(Object.assign({}, rGrat || { id: "tmp_grat", isGratuity: true, extraNet: 0 }, { gross: gratGross, mpfMode: mpfMode === "none" ? "none" : "cap1500" }));
+  }
+
+  const pack = calcMonthRowsFigures(ym, simList);
+  const totalGross = pack.list.reduce((s, x) => s + x.grossTotal, 0);
+  const totalMpf = pack.list.reduce((s, x) => s + x.mpf, 0);
+  const totalNet = pack.list.reduce((s, x) => s + x.net, 0);
   const m = Number(ym.split("-")[1]);
 
   document.getElementById("spPreviewBox").innerHTML = `
-    <div>📄 舊約 (1–${oldDays}/${m} · ${oldDays}日)：Gross <b>${fmtNum(oldFig.grossTotal)}</b> ➔ 實收 <b>${fmtNum(oldFig.net)}</b></div>
-    <div>📄 新約 (${sDay}–${totalDays}/${m} · ${newDays}日)：底薪 <b>${fmtNum(newGrossBase)}</b>${otGross > 0 ? ` + OT <b>${fmtNum(otGross)}</b>` : ""} ➔ 實收 <b>${fmtNum(newFig.net)}</b></div>
-    <div style="margin-top:4px;color:var(--green);font-weight:700;">＝ 全月合併實收：${fmtNum(Math.round((oldFig.net + newFig.net) * 100) / 100)}</div>
+    <div>📄 舊約 (1–${oldDays}/${m} · ${oldDays}日)：<b>${fmtNum(oldGross)}</b></div>
+    <div>📄 新約 (${sDay}–${totalDays}/${m} · ${newDays}日)：<b>${fmtNum(newGrossBase)}</b>${otGross > 0 ? ` + OT <b>${fmtNum(otGross)}</b>` : ""}</div>
+    ${gratGross > 0 ? `<div>🎁 約滿酬金 (連同 ${m} 月出糧)：<b>${fmtNum(gratGross)}</b></div>` : ""}
+    <div style="margin-top:4px;border-top:1px dashed var(--border);padding-top:4px;color:var(--muted);">
+      全月總收入 <b>${fmtNum(totalGross)}</b> · 全月 MPF <b style="color:#FCA5A5;">-${fmtNum(totalMpf)}</b>${totalMpf >= 1500 ? " (已達法定上限$1,500)" : ""}
+    </div>
+    <div style="margin-top:2px;color:var(--green);font-weight:800;font-size:13.5px;">＝ 全月合併實收：${fmtNum(totalNet)}</div>
   `;
 }
 
-function saveSplitMonth(ym, oldId, newId) {
+function saveSplitMonth(ym, oldId, newId, gratId) {
   const totalDays = daysInMonth(ym);
   const sDay = Math.min(totalDays, Math.max(2, Math.round(parseCleanNum(document.getElementById("spDay").value) || 13)));
   const oldDays = sDay - 1;
   const newDays = totalDays - oldDays;
   const oldBase = parseCleanNum(document.getElementById("spOldBase").value);
   const newBase = parseCleanNum(document.getElementById("spNewBase").value);
+  const gratGross = Math.max(0, parseCleanNum(document.getElementById("spGratGross").value));
+  const mpfMode = document.getElementById("spMpfMode").value || "pct5";
   const m = Number(ym.split("-")[1]);
 
   const rOld = state.rows.find(x => x.id === oldId);
@@ -2942,19 +3143,47 @@ function saveSplitMonth(ym, oldId, newId) {
     rOld.gross = Math.round((oldBase * oldDays / totalDays) * 100) / 100;
     rOld.periodNote = `1–${oldDays}/${m} (${oldDays}日)`;
     rOld.splitDay = sDay;
+    rOld.mpfMode = mpfMode;
 
     rNew.gross = Math.round((newBase * newDays / totalDays) * 100) / 100;
     rNew.periodNote = `${sDay}–${totalDays}/${m} (${newDays}日)`;
     rNew.splitDay = sDay;
+    rNew.mpfMode = mpfMode;
   }
+
+  let rGrat = gratId ? state.rows.find(x => x.id === gratId) : null;
+  if (!rGrat && rOld) {
+    rGrat = state.rows.find(x => x.isGratuity && x.contractId === rOld.contractId);
+  }
+  if (rGrat) {
+    rGrat.gross = gratGross;
+    rGrat.monthKey = ym;
+    rGrat.mpfMode = mpfMode === "none" ? "none" : "cap1500";
+  } else if (gratGross > 0 && rOld) {
+    state.rows.push({
+      id: "r_grat_" + Date.now(),
+      contractId: rOld.contractId,
+      monthKey: ym,
+      label: "End contract Gratuity",
+      periodNote: "約滿酬金",
+      gross: gratGross,
+      mpfMode: mpfMode === "none" ? "none" : "cap1500",
+      mpfCustom: 0,
+      extraNet: 0,
+      netOverride: null,
+      isGratuity: true
+    });
+  }
+
   ensureMonthExists(ym);
   const keepRaw = document.getElementById("spKeepOv").value.trim();
   state.monthMeta[ym].settledKeepOverride = keepRaw === "" ? null : parseCleanNum(keepRaw);
+  state.monthMeta[ym].keepIncludesGratuity = (keepRaw !== "");
 
   saveAppState();
   closeModal();
   renderAll();
-  showToast("已自動分拆並更新兩份合約");
+  showToast("✅ 已合併儲存（全月 MPF 自動封頂 $1,500）");
 }
 
 function openContractModal(contractId) {
@@ -3071,9 +3300,10 @@ function saveRowEditor(rowId, contractId) {
   const periodNote = document.getElementById("mrNote").value.trim();
 
   if (monthKey) ensureMonthExists(monthKey);
+  const isGratFlag = !monthKey || /gratuity|酬金/i.test(label);
   if (rowId) {
     const r = state.rows.find(x => x.id === rowId);
-    if (r) Object.assign(r, { label, monthKey, gross, mpfMode, extraNet, periodNote, isGratuity: !monthKey });
+    if (r) Object.assign(r, { label, monthKey, gross, mpfMode, extraNet, periodNote, isGratuity: r.isGratuity || isGratFlag });
   } else {
     state.rows.push({
       id: "r_" + Date.now(),
