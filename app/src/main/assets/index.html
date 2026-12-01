@@ -1063,7 +1063,7 @@ function buildDefaultState() {
       { id: "r_2612_c2", contractId: "c2", monthKey: "2026-12", label: "2026-12", periodNote: "", gross: 27430, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null }
     ],
     monthMeta: {
-      "2026-11": { mumAmt: 7000, mumPaid: true, mumDate: "", floorAmt: 3000, saveDone: false, saveDate: "", settledKeepOverride: 0 },
+      "2026-11": { mumAmt: 7000, mumPaid: true, mumDate: "", floorAmt: 3000, saveDone: false, saveDate: "", settledKeepOverride: 0, poolGratuityMpf: true },
       "2026-12": { mumAmt: 7000, mumPaid: false, mumDate: "", floorAmt: 3000, saveDone: false, saveDate: "", settledKeepOverride: null }
     },
     swipes: [],
@@ -1207,10 +1207,16 @@ function parseCleanNum(val) {
   return isNaN(n) ? 0 : n;
 }
 
+function isMonthPooledWithGratuity(ym) {
+  if (!ym) return false;
+  if (state.monthMeta && state.monthMeta[ym] && state.monthMeta[ym].poolGratuityMpf) return true;
+  return Array.isArray(state.rows) && state.rows.some(r => getRowEffectiveMonth(r) === ym && r.isGratuity);
+}
+
 function ensureMonthExists(ym) {
   if (!ym || ym < "2025-11") return;
   if (!state.monthMeta[ym]) {
-    state.monthMeta[ym] = { mumAmt: 7000, mumPaid: false, mumDate: "", floorAmt: 3000, saveDone: false, saveDate: "", settledKeepOverride: null };
+    state.monthMeta[ym] = { mumAmt: 7000, mumPaid: false, mumDate: "", floorAmt: 3000, saveDone: false, saveDate: "", settledKeepOverride: null, poolGratuityMpf: false };
   }
   if (!state.monthlyCards[ym]) {
     state.monthlyCards[ym] = { cards: [0, 0, 0], memo: "" };
@@ -1264,14 +1270,17 @@ function getOtGrossForMonth(ym) {
 }
 
 /**
- * Calculates figures for all rows in month `ym` together (salary + OT + end-of-contract gratuity),
- * automatically enforcing Hong Kong's statutory $1,500 monthly MPF cap across the whole month!
+ * Pools MPF together (capped at $1,500) ONLY when `ym` is a contract's final month
+ * (e.g. 2026-11, 2027-11) or includes an End-of-Contract Gratuity row.
+ * All other normal months calculate each row's MPF separately.
  */
 function calcMonthRowsFigures(ym, overrideRowsList) {
   const monthRows = overrideRowsList || state.rows.filter(r => getRowEffectiveMonth(r) === ym);
   const otGross = ym ? getOtGrossForMonth(ym) : 0;
   const salaryRows = monthRows.filter(r => !r.isGratuity);
   const otTargetRow = salaryRows.length > 0 ? salaryRows[salaryRows.length - 1] : (monthRows[monthRows.length - 1] || null);
+
+  const shouldPoolMonth = isMonthPooledWithGratuity(ym) || monthRows.some(r => r.isGratuity);
 
   let eligibleGrossSum = 0;
   let hasPct5 = false;
@@ -1287,7 +1296,7 @@ function calcMonthRowsFigures(ym, overrideRowsList) {
   });
 
   let totalStatutoryMpf = 0;
-  if (eligibleGrossSum > 0) {
+  if (shouldPoolMonth && eligibleGrossSum > 0) {
     if (!hasPct5 && eligibleGrossSum < 7100) {
       totalStatutoryMpf = 0;
     } else {
@@ -1304,8 +1313,12 @@ function calcMonthRowsFigures(ym, overrideRowsList) {
     if (item.mode === "pct5" || item.mode === "cap1500") {
       const raw5 = Math.round(item.grossTotal * 0.05 * 100) / 100;
       standaloneMpf = (item.mode === "cap1500" && item.grossTotal < 7100) ? 0 : Math.min(1500, raw5);
-      mpf = Math.min(remMpf, raw5);
-      remMpf = Math.round((remMpf - mpf) * 100) / 100;
+      if (shouldPoolMonth) {
+        mpf = Math.min(remMpf, raw5);
+        remMpf = Math.round((remMpf - mpf) * 100) / 100;
+      } else {
+        mpf = standaloneMpf;
+      }
     } else if (item.mode === "custom") {
       mpf = Number(r.mpfCustom) || 0;
       standaloneMpf = mpf;
@@ -1332,13 +1345,18 @@ function calcMonthRowsFigures(ym, overrideRowsList) {
       net,
       standaloneMpf,
       standaloneNet,
-      isCapped1500: (eligibleGrossSum * 0.05 > 1500.001) && (item.mode === "pct5" || item.mode === "cap1500")
+      isPooledMonth: shouldPoolMonth,
+      isCapped1500: shouldPoolMonth && (eligibleGrossSum * 0.05 > 1500.001) && (item.mode === "pct5" || item.mode === "cap1500")
     };
     if (r.id) byId[r.id] = fig;
     return fig;
   });
 
-  return { list, byId, totalStatutoryMpf, eligibleGrossSum };
+  if (!shouldPoolMonth) {
+    totalStatutoryMpf = Math.round(list.reduce((s, x) => s + x.mpf, 0) * 100) / 100;
+  }
+
+  return { list, byId, totalStatutoryMpf, eligibleGrossSum, isPooledMonth: shouldPoolMonth };
 }
 
 function calcRowFigures(row, dynamicOtGross) {
@@ -2772,7 +2790,7 @@ function openBackupModal() {
     `;
   }
 
-  openModal("📊 備份及還原（突破 4,000 字限制）", `
+  openModal("📊 備份及還原 v4.5（突破 4,000 字限制）", `
     <div class="bk-group" style="border-color:rgba(56,189,248,0.5);background:rgba(56,189,248,0.06);">
       <div class="bk-hdr">
         <span class="bk-title" style="color:#7DD3FC;">⚡ 全機 JSON 備份碼（無字數上限）</span>
@@ -3243,22 +3261,92 @@ function deleteContract(id) {
   renderAll();
 }
 
-function openRowEditor(rowId, contractId) {
+function toggleFinalMonthGratuityBox(contractId) {
+  const sel = document.getElementById("mrIsFinalMonth");
+  const box = document.getElementById("mrFinalMonthBox");
+  if (!sel || !box) return;
+  if (sel.value !== "yes") {
+    box.style.display = "none";
+    return;
+  }
+  const contract = state.contracts.find(c => c.id === contractId) || state.contracts[0];
+  const ym = (document.getElementById("mrYm")?.value || "").trim();
+  const existingGrat = state.rows.find(r => r.isGratuity && (getRowEffectiveMonth(r) === ym || r.contractId === contract.id));
+  const suggestedGrat = Math.round((Number(contract.baseSalary) || 0) * 12 * 0.1);
+  const curGrat = existingGrat ? (Number(existingGrat.gross) || 0) : suggestedGrat;
+
+  box.style.display = "block";
+  box.innerHTML = `
+    <div style="font-size:12px;color:#FBBF24;font-weight:700;margin-bottom:6px;line-height:1.45;">
+      🎁 合約最後一個月：系統會將呢個月嘅人工同完約金撈埋一次過計 MPF（全月上限 $1,500）。
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <div style="flex:1;">
+        <label class="field-lbl">完約酬金 Gratuity ($)</label>
+        <input type="text" inputmode="decimal" class="inp" id="mrGratGross" value="${curGrat}" placeholder="例如 ${suggestedGrat}">
+      </div>
+      <button type="button" class="chip-btn" style="margin-top:16px;color:#34D399;border-color:rgba(16,185,129,0.4);" onclick="document.getElementById('mrGratGross').value='${suggestedGrat}'">套用10% ($${suggestedGrat.toLocaleString()})</button>
+    </div>
+  `;
+}
+
+function openRowEditor(rowId, contractId, presetYm, presetFinalChoice) {
   const contract = state.contracts.find(c => c.id === contractId) || state.contracts[0];
   const r = rowId ? state.rows.find(x => x.id === rowId) : null;
-  const ym = r ? r.monthKey : addMonths(state.activeBillMonth, 1);
 
-  openModal(r ? `修改 ${r.label}` : "新增糧單行", `
+  let defaultNextYm = presetYm || addMonths(state.activeBillMonth, 1);
+  if (!r && !presetYm) {
+    const cMonths = state.rows.filter(x => x.contractId === contract.id && x.monthKey && !x.isGratuity).map(x => x.monthKey).sort();
+    if (cMonths.length > 0) defaultNextYm = addMonths(cMonths[cMonths.length - 1], 1);
+  }
+
+  // Step 1: When adding a new month (!r) and user hasn't answered yet, proactively ask if it's the contract's final month!
+  if (!r && presetFinalChoice === undefined) {
+    openModal("➕ 新增月份", `
+      <div style="margin-bottom:10px;">
+        <label class="field-lbl">新增月份 (YYYY-MM)</label>
+        <input type="text" class="inp" id="askMonthYm" value="${escHtml(defaultNextYm)}" placeholder="2027-03">
+      </div>
+      <div style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.35);border-radius:10px;padding:10px;margin-bottom:12px;">
+        <div style="font-size:14px;font-weight:800;color:#7DD3FC;margin-bottom:4px;">❓ 呢個月係咪合約最後一個月？</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.5;">
+          如果係合約最後一個月，通常會連埋完約金一齊出，系統會將<b>人工同完約金撈埋一次過計 MPF</b>；唔係就同平時一樣分開計。
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="btn-save" onclick="openRowEditor('','${contract.id}',document.getElementById('askMonthYm').value.trim(),'yes')">🎁 係，合約最後一個月（撈埋計 MPF）</button>
+        <button type="button" class="btn-primary" style="margin-top:0;" onclick="openRowEditor('','${contract.id}',document.getElementById('askMonthYm').value.trim(),'no')">📅 唔係，一般月份（分開計 MPF）</button>
+        <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
+      </div>
+    `);
+    return;
+  }
+
+  const ym = r ? r.monthKey : defaultNextYm;
+  const isGratRow = !!(r && r.isGratuity);
+  const isFinal = presetFinalChoice !== undefined ? (presetFinalChoice === "yes") : isMonthPooledWithGratuity(ym);
+
+  openModal(r ? `修改 ${r.label}` : `新增 ${ym} 糧單行`, `
     <div class="form-grid-2" style="margin-bottom:8px;">
       <div>
         <label class="field-lbl">項目名稱</label>
         <input type="text" class="inp" id="mrLabel" value="${escHtml(r ? r.label : ym)}">
       </div>
       <div>
-        <label class="field-lbl">歸屬月份 (YYYY-MM，酬金留空)</label>
-        <input type="text" class="inp" id="mrYm" value="${escHtml(r ? r.monthKey : ym)}" placeholder="2026-12">
+        <label class="field-lbl">歸屬月份 (YYYY-MM)</label>
+        <input type="text" class="inp" id="mrYm" value="${escHtml(ym)}" placeholder="2027-03">
       </div>
     </div>
+    ${!isGratRow ? `
+      <div style="margin-bottom:8px;">
+        <label class="field-lbl">係咪合約最後一個月？</label>
+        <select class="inp" id="mrIsFinalMonth" onchange="toggleFinalMonthGratuityBox('${contract.id}')">
+          <option value="no" ${!isFinal ? "selected" : ""}>唔係，一般月份（分開計 MPF）</option>
+          <option value="yes" ${isFinal ? "selected" : ""}>係，合約最後一個月（連完約金撈埋計 MPF）</option>
+        </select>
+      </div>
+      <div id="mrFinalMonthBox" style="display:none;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.45);border-radius:10px;padding:9px;margin-bottom:8px;"></div>
+    ` : ""}
     <div class="form-grid-2" style="margin-bottom:8px;">
       <div>
         <label class="field-lbl">底薪 / 金額 Gross ($)</label>
@@ -3280,7 +3368,7 @@ function openRowEditor(rowId, contractId) {
       </div>
       <div>
         <label class="field-lbl">時段備註</label>
-        <input type="text" class="inp" id="mrNote" value="${escHtml(r ? r.periodNote : "")}">
+        <input type="text" class="inp" id="mrNote" value="${escHtml(r ? r.periodNote : (isFinal ? "合約最後一個月" : ""))}">
       </div>
     </div>
     <div class="modal-actions">
@@ -3289,6 +3377,9 @@ function openRowEditor(rowId, contractId) {
       <button type="button" class="btn-save" onclick="saveRowEditor('${r ? r.id : ""}','${contract.id}')">💾 儲存</button>
     </div>
   `);
+  if (!isGratRow) {
+    toggleFinalMonthGratuityBox(contract.id);
+  }
 }
 
 function saveRowEditor(rowId, contractId) {
@@ -3316,13 +3407,47 @@ function saveRowEditor(rowId, contractId) {
       mpfCustom: 0,
       extraNet,
       netOverride: null,
-      isGratuity: !monthKey
+      isGratuity: isGratFlag
     });
   }
+
+  const finalSel = document.getElementById("mrIsFinalMonth");
+  const isFinalChoice = finalSel ? (finalSel.value === "yes") : false;
+  if (monthKey && state.monthMeta[monthKey] && !isGratFlag) {
+    state.monthMeta[monthKey].poolGratuityMpf = isFinalChoice;
+  }
+
+  const gratInp = document.getElementById("mrGratGross");
+  if (isFinalChoice && gratInp && monthKey && !isGratFlag) {
+    const gratGross = Math.max(0, parseCleanNum(gratInp.value));
+    let rGrat = state.rows.find(x => x.isGratuity && (getRowEffectiveMonth(x) === monthKey || x.contractId === contractId));
+    if (rGrat) {
+      rGrat.gross = gratGross;
+      rGrat.monthKey = monthKey;
+      rGrat.mpfMode = mpfMode === "none" ? "none" : "cap1500";
+    } else {
+      state.rows.push({
+        id: "r_grat_" + Date.now(),
+        contractId,
+        monthKey,
+        label: "End contract Gratuity",
+        periodNote: "約滿酬金",
+        gross: gratGross,
+        mpfMode: mpfMode === "none" ? "none" : "cap1500",
+        mpfCustom: 0,
+        extraNet: 0,
+        netOverride: null,
+        isGratuity: true
+      });
+    }
+  } else if (!isFinalChoice && monthKey && !isGratFlag) {
+    state.rows = state.rows.filter(x => !(x.isGratuity && getRowEffectiveMonth(x) === monthKey && Number(x.gross) === 0));
+  }
+
   saveAppState();
   closeModal();
   renderAll();
-  showToast("已儲存糧單行");
+  showToast(isFinalChoice ? `✅ 已儲存並將 ${monthKey} 人工與完約金撈埋計 MPF` : "已儲存糧單行");
 }
 
 function deleteRow(rowId) {
