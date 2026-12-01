@@ -1305,6 +1305,11 @@ function calcMonthRowsFigures(ym, overrideRowsList) {
     }
   }
 
+  // In a pooled month, deduct all statutory MPF directly on the salary rows
+  // so Gratuity stays 100% intact (e.g. $31,800 Net & Keep)!
+  const eligibleSalaryItems = enriched.filter(x => !x.row.isGratuity && (x.mode === "pct5" || x.mode === "cap1500"));
+  const lastEligibleSalaryRow = eligibleSalaryItems.length > 0 ? eligibleSalaryItems[eligibleSalaryItems.length - 1].row : null;
+
   let remMpf = totalStatutoryMpf;
   const byId = {};
   const list = enriched.map(item => {
@@ -1315,8 +1320,15 @@ function calcMonthRowsFigures(ym, overrideRowsList) {
       const raw5 = Math.round(item.grossTotal * 0.05 * 100) / 100;
       standaloneMpf = (item.mode === "cap1500" && item.grossTotal < 7100) ? 0 : Math.min(1500, raw5);
       if (shouldPoolMonth) {
-        mpf = Math.min(remMpf, raw5);
-        remMpf = Math.round((remMpf - mpf) * 100) / 100;
+        if (r.isGratuity && lastEligibleSalaryRow) {
+          mpf = 0;
+        } else if (!r.isGratuity && lastEligibleSalaryRow && r.id === lastEligibleSalaryRow.id) {
+          mpf = remMpf;
+          remMpf = 0;
+        } else {
+          mpf = Math.min(remMpf, raw5);
+          remMpf = Math.round((remMpf - mpf) * 100) / 100;
+        }
       } else {
         mpf = standaloneMpf;
       }
@@ -1408,14 +1420,14 @@ function calcMonthSummary(ym) {
   const remaining = Math.round((spendableCap - swipedTotal) * 100) / 100;
 
   let projectedKeep;
+  let salaryOnlyKeep;
   if (meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined) {
-    projectedKeep = meta.keepIncludesGratuity
-      ? Number(meta.settledKeepOverride)
-      : Math.round((Number(meta.settledKeepOverride) + gratNetSum) * 100) / 100;
+    salaryOnlyKeep = Number(meta.settledKeepOverride);
+    projectedKeep = Math.round((salaryOnlyKeep + gratNetSum) * 100) / 100;
   } else {
     projectedKeep = Math.round((floorAmt + remaining) * 100) / 100;
+    salaryOnlyKeep = Math.round((projectedKeep - gratNetSum) * 100) / 100;
   }
-  const salaryOnlyKeep = Math.round((projectedKeep - gratNetSum) * 100) / 100;
 
   return {
     ym,
@@ -2104,9 +2116,12 @@ function renderSheetTab() {
     let mpfSub = "免MPF";
     if (r.mpfMode === "none") {
       mpfSub = "免MPF";
+    } else if (r.isGratuity && fig.isPooledMonth && fig.mpf === 0 && fig.grossTotal > 0) {
+      mpfSub = "MPF喺人工扣 · 全數Keep";
     } else if (fig.mpf > 0) {
-      mpfSub = fig.isCapped1500 && fig.mpf < Math.round(fig.grossTotal * 0.05 * 100) / 100
-        ? `扣MPF ${fmtNum(fig.mpf)} (上限餘額)`
+      const raw5 = Math.round(fig.grossTotal * 0.05 * 100) / 100;
+      mpfSub = fig.isCapped1500 && Math.abs(fig.mpf - raw5) > 0.01
+        ? `扣MPF ${fmtNum(fig.mpf)} (連完約金封頂)`
         : `扣MPF ${fmtNum(fig.mpf)}`;
     } else if (fig.isCapped1500) {
       mpfSub = "全月已封頂$1,500 (扣$0)";
@@ -2796,7 +2811,7 @@ function openBackupModal() {
     `;
   }
 
-  openModal("📊 備份及還原 v4.7（突破 4,000 字限制）", `
+  openModal("📊 備份及還原 v4.9（突破 4,000 字限制）", `
     <div class="bk-group" style="border-color:rgba(56,189,248,0.5);background:rgba(56,189,248,0.06);">
       <div class="bk-hdr">
         <span class="bk-title" style="color:#7DD3FC;">⚡ 全機 JSON 備份碼（無字數上限）</span>
@@ -3203,7 +3218,7 @@ function saveSplitMonth(ym, oldId, newId, gratId) {
   ensureMonthExists(ym);
   const keepRaw = document.getElementById("spKeepOv").value.trim();
   state.monthMeta[ym].settledKeepOverride = keepRaw === "" ? null : parseCleanNum(keepRaw);
-  state.monthMeta[ym].keepIncludesGratuity = (keepRaw !== "");
+  state.monthMeta[ym].keepIncludesGratuity = false;
 
   saveAppState();
   closeModal();
