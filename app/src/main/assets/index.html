@@ -2904,22 +2904,26 @@ function openSplitMonthModal(ym) {
 }
 
 function previewSplitCalc(ym) {
+  const rows = state.rows.filter(r => r.monthKey === ym && !r.isGratuity);
+  const rOld = rows[0] || { mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null };
+  const rNew = rows[1] || { mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null };
   const totalDays = daysInMonth(ym);
   const sDay = Math.min(totalDays, Math.max(2, Math.round(parseCleanNum(document.getElementById("spDay").value) || 13)));
   const oldDays = sDay - 1;
   const newDays = totalDays - oldDays;
   const oldBase = parseCleanNum(document.getElementById("spOldBase").value);
   const newBase = parseCleanNum(document.getElementById("spNewBase").value);
+  const otGross = getOtGrossForMonth(ym);
   const oldGross = Math.round((oldBase * oldDays / totalDays) * 100) / 100;
-  const newGross = Math.round((newBase * newDays / totalDays) * 100) / 100;
-  const oldNet = Math.round(oldGross * 0.95 * 100) / 100;
-  const newNet = Math.round(newGross * 0.95 * 100) / 100;
+  const newGrossBase = Math.round((newBase * newDays / totalDays) * 100) / 100;
+  const oldFig = calcRowFigures(Object.assign({}, rOld, { gross: oldGross }), 0);
+  const newFig = calcRowFigures(Object.assign({}, rNew, { gross: newGrossBase }), otGross);
   const m = Number(ym.split("-")[1]);
 
   document.getElementById("spPreviewBox").innerHTML = `
-    <div>📄 舊約 (1–${oldDays}/${m} · ${oldDays}日)：Gross <b>${fmtNum(oldGross)}</b> ➔ 實收 <b>${fmtNum(oldNet)}</b></div>
-    <div>📄 新約 (${sDay}–${totalDays}/${m} · ${newDays}日)：Gross <b>${fmtNum(newGross)}</b> ➔ 實收 <b>${fmtNum(newNet)}</b></div>
-    <div style="margin-top:4px;color:var(--green);font-weight:700;">＝ 全月合併實收：${fmtNum(oldNet + newNet)}</div>
+    <div>📄 舊約 (1–${oldDays}/${m} · ${oldDays}日)：Gross <b>${fmtNum(oldFig.grossTotal)}</b> ➔ 實收 <b>${fmtNum(oldFig.net)}</b></div>
+    <div>📄 新約 (${sDay}–${totalDays}/${m} · ${newDays}日)：底薪 <b>${fmtNum(newGrossBase)}</b>${otGross > 0 ? ` + OT <b>${fmtNum(otGross)}</b>` : ""} ➔ 實收 <b>${fmtNum(newFig.net)}</b></div>
+    <div style="margin-top:4px;color:var(--green);font-weight:700;">＝ 全月合併實收：${fmtNum(Math.round((oldFig.net + newFig.net) * 100) / 100)}</div>
   `;
 }
 
