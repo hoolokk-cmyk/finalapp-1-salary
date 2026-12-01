@@ -1414,6 +1414,7 @@ function calcMonthSummary(ym) {
   } else {
     projectedKeep = Math.round((floorAmt + remaining) * 100) / 100;
   }
+  const salaryOnlyKeep = Math.round((projectedKeep - gratNetSum) * 100) / 100;
 
   return {
     ym,
@@ -1432,6 +1433,7 @@ function calcMonthSummary(ym) {
     swipedTotal,
     remaining,
     projectedKeep,
+    salaryOnlyKeep,
     meta
   };
 }
@@ -2088,10 +2090,11 @@ function renderSheetTab() {
 
     let keepStr = "—";
     if (r.isGratuity) {
-      keepStr = (fig.grossTotal > 0 && effYm >= "2026-11") ? "↑合併" : "—";
+      keepStr = fig.net > 0 ? fmtNum(fig.net) : "—";
     } else if (effYm >= "2026-11" && !r.pastNoTrack) {
       const mSum = calcMonthSummary(effYm);
-      keepStr = isSplit ? (isLastSibling ? fmtNum(mSum.projectedKeep) : "↑合併") : fmtNum(mSum.projectedKeep);
+      const rowKeepVal = mSum.gratNetSum > 0 ? mSum.salaryOnlyKeep : mSum.projectedKeep;
+      keepStr = isSplit ? (isLastSibling ? fmtNum(rowKeepVal) : "↑合併") : fmtNum(rowKeepVal);
     }
 
     const clickAction = isSplit ? `openSplitMonthModal('${effYm}')` : `openRowEditor('${r.id}','${contract.id}')`;
@@ -2119,9 +2122,9 @@ function renderSheetTab() {
     </tr>`;
   }).join("");
 
-  // Show combined payout summary row at bottom if this contract touches a multi-row month (e.g. 2026-11 split + gratuity)
-  const touchedMonths = [...new Set(cRows.map(r => getRowEffectiveMonth(r)).filter(Boolean))];
-  const pooledNotices = touchedMonths.map(ym => {
+  // Show combined payout summary row ONLY on the contract that owns the Gratuity row for that month
+  const gratMonthsInThisContract = [...new Set(cRows.filter(r => r.isGratuity).map(r => getRowEffectiveMonth(r)).filter(Boolean))];
+  const pooledNotices = gratMonthsInThisContract.map(ym => {
     const mSum = calcMonthSummary(ym);
     if (mSum.allMonthRows.length <= 1) return "";
     const totalGross = mSum.baseGrossSum + mSum.otGross;
@@ -2790,7 +2793,7 @@ function openBackupModal() {
     `;
   }
 
-  openModal("📊 備份及還原 v4.5（突破 4,000 字限制）", `
+  openModal("📊 備份及還原 v4.6（突破 4,000 字限制）", `
     <div class="bk-group" style="border-color:rgba(56,189,248,0.5);background:rgba(56,189,248,0.06);">
       <div class="bk-hdr">
         <span class="bk-title" style="color:#7DD3FC;">⚡ 全機 JSON 備份碼（無字數上限）</span>
