@@ -514,14 +514,20 @@ th {
   text-align: left;
   color: var(--muted);
   font-weight: 700;
-  padding: 7px 6px;
+  padding: 7px 4px;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 td {
-  padding: 8px 6px;
+  padding: 8px 4px;
   border-bottom: 1px solid rgba(255,255,255,0.05);
   white-space: nowrap;
+  vertical-align: middle;
+}
+.cell-wrap {
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.35;
 }
 tr.row-click:active { background: rgba(255,255,255,0.06); }
 
@@ -882,9 +888,7 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
             <tr>
               <th>日期</th>
               <th>時段 / 時數</th>
-              <th>津貼</th>
-              <th>計入糧期</th>
-              <th></th>
+              <th style="text-align:right;">津貼 / 糧期</th>
             </tr>
           </thead>
           <tbody id="tbOtList"></tbody>
@@ -2019,18 +2023,19 @@ function renderOtTab() {
 
   const tb = document.getElementById("tbOtList");
   if (list.length === 0) {
-    tb.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px;">暫無 OT 紀錄</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:18px;">暫無 OT 紀錄</td></tr>`;
     return;
   }
   tb.innerHTML = list.map(o => {
     const [y, m, d] = o.date.split("-").map(Number);
     const dow = dayNames[new Date(y, m - 1, d).getDay()];
     return `<tr class="row-click" onclick="openEditOtModal('${o.id}')">
-      <td>${o.date.slice(5)} (${dow})${o.memo ? `<div style="font-size:11px;color:var(--muted);">${escHtml(o.memo)}</div>` : ""}</td>
+      <td class="cell-wrap">${o.date.slice(5)} (${dow})${o.memo ? `<div style="font-size:11px;color:var(--muted);">${escHtml(o.memo)}</div>` : ""}</td>
       <td>${o.start}–${o.end}<div style="font-size:11px;color:var(--muted);">${fmtMins(o.mins)}</div></td>
-      <td class="amt" style="color:${o.allowance > 0 ? "var(--green)" : "var(--muted)"};font-weight:700;">${o.allowance > 0 ? "+" + fmtNum(o.allowance) : "$0"}</td>
-      <td>${o.targetMonth || "—"}</td>
-      <td style="text-align:right;color:var(--blue);">✎</td>
+      <td class="amt" style="text-align:right;color:${o.allowance > 0 ? "var(--green)" : "var(--muted)"};font-weight:700;">
+        ${o.allowance > 0 ? "+" + fmtNum(o.allowance) : "$0"} <span style="color:var(--blue);font-weight:400;">✎</span>
+        ${o.targetMonth ? `<div style="font-size:10.5px;color:var(--muted);font-weight:400;">計入 ${o.targetMonth}</div>` : ""}
+      </td>
     </tr>`;
   }).join("");
 }
@@ -2054,7 +2059,7 @@ function renderSheetTab() {
     hdrCard.style.display = "none";
     document.getElementById("lblSheetTitle").textContent = "按月合併糧單及 Keep";
     actBtns.innerHTML = `<button type="button" class="chip-btn" onclick="toggleShowOldRows()">${state.showOldRows ? "🔼 收起舊紀錄" : "🔽 展開舊紀錄"}</button>`;
-    trHead.innerHTML = `<th>月份</th><th>實收</th><th>3張卡</th><th>Keep</th><th></th>`;
+    trHead.innerHTML = `<th>月份</th><th style="text-align:right;">實收</th><th style="text-align:right;">已使</th><th style="text-align:right;">Keep</th>`;
 
     const monthKeys = [...new Set(state.rows.map(r => getRowEffectiveMonth(r)).filter(Boolean))].sort();
     const visibleMonths = state.showOldRows ? monthKeys : monthKeys.filter(m => m >= "2026-11");
@@ -2068,14 +2073,13 @@ function renderSheetTab() {
       const cardCell = isPast ? "—" : (ym === "2026-11" && sum.swipedTotal === 0 ? "—" : fmtNum(sum.swipedTotal));
       const keepColor = isPast ? "var(--muted)" : (sum.projectedKeep > sum.floorAmt ? "var(--green)" : "var(--text)");
       const badge = isSplit
-        ? `<span style="color:var(--blue);font-size:11px;">🔀雙約${hasGrat ? "+酬金" : ""}</span>`
-        : (hasGrat ? '<span style="color:#34D399;font-size:11px;">🎁含酬金</span>' : "");
+        ? `<div style="color:var(--blue);font-size:10.5px;font-weight:600;">🔀雙約${hasGrat ? "+酬金" : ""}</div>`
+        : (hasGrat ? '<div style="color:#34D399;font-size:10.5px;font-weight:600;">🎁含酬金</div>' : "");
       return `<tr class="row-click" onclick="openMonthIncomeEditor('${ym}')">
-        <td><b>${ym}</b> ${badge}</td>
-        <td class="amt">${fmtNum(sum.netSum)}</td>
-        <td class="amt" style="color:var(--muted);">${cardCell}</td>
-        <td class="amt" style="color:${keepColor};font-weight:700;">${keepCell}</td>
-        <td style="color:var(--blue);">✎</td>
+        <td class="cell-wrap"><b>${ym}</b>${badge}</td>
+        <td class="amt" style="text-align:right;">${fmtNum(sum.netSum)}</td>
+        <td class="amt" style="text-align:right;color:var(--muted);">${cardCell}</td>
+        <td class="amt" style="text-align:right;color:${keepColor};font-weight:700;">${keepCell} <span style="color:var(--blue);font-weight:400;">✎</span></td>
       </tr>`;
     }).join("");
     return;
@@ -2102,7 +2106,7 @@ function renderSheetTab() {
     ${hasOld ? `<button type="button" class="chip-btn" onclick="toggleShowOldRows()">${state.showOldRows ? "🔼 收起舊月" : "🔽 展開舊月"}</button>` : ""}
     <button type="button" class="chip-btn" style="color:var(--blue);" onclick="openRowEditor(null,'${contract.id}')">➕ 新增行</button>
   `;
-  trHead.innerHTML = `<th>項目</th><th>總收入</th><th>實收</th><th>Extra/OT</th><th>Keep</th><th></th>`;
+  trHead.innerHTML = `<th>項目 / 總收入</th><th>實收 / 明細</th><th style="text-align:right;">Keep</th>`;
 
   let cRows = state.rows.filter(r => r.contractId === contract.id);
   if (!state.showOldRows) {
@@ -2150,16 +2154,25 @@ function renderSheetTab() {
       mpfSub = "全月已封頂$1,500 (扣$0)";
     }
 
+    const cleanNote = (r.periodNote || "").replace(/\s*\(\d+日\)/g, "").trim();
+    const leftSub = `${cleanNote ? escHtml(cleanNote) + " · " : ""}總 ${fmtNum(fig.grossTotal)}`;
+    const rightSubParts = [mpfSub];
+    if (extraDisplay > 0) {
+      rightSubParts.push(`<span style="color:var(--blue);">OT +${fmtNum(extraDisplay)}</span>`);
+    }
+
     return `<tr class="row-click" onclick="${clickAction}">
-      <td>
+      <td class="cell-wrap">
         <b>${escHtml(r.label)}</b>
-        ${r.periodNote ? `<div style="font-size:11px;color:var(--muted);">${escHtml(r.periodNote)}${effYm && r.isGratuity ? " · 撈埋" + effYm + "出" : ""}</div>` : ""}
+        <div style="font-size:10.5px;color:var(--muted);">${leftSub}</div>
       </td>
-      <td class="amt">${fmtNum(fig.grossTotal)}</td>
-      <td class="amt" style="font-weight:700;">${fmtNum(fig.net)}<div style="font-size:10.5px;color:var(--muted);font-weight:400;">${mpfSub}</div></td>
-      <td class="amt" style="color:var(--blue);">${r.mpfMode === "none" && !r.isGratuity && extraDisplay === 0 ? "No MPF" : fmtNum(extraDisplay)}</td>
-      <td class="amt" style="color:${keepStr.startsWith("$") && keepStr !== "$0" ? "var(--green)" : "var(--muted)"};font-weight:700;">${keepStr}</td>
-      <td style="color:var(--blue);">${isSplit ? "🔀" : "✎"}</td>
+      <td class="amt cell-wrap" style="font-weight:700;">
+        ${fmtNum(fig.net)}
+        <div style="font-size:10.5px;color:var(--muted);font-weight:400;">${rightSubParts.join(" · ")}</div>
+      </td>
+      <td class="amt" style="text-align:right;color:${keepStr.startsWith("$") && keepStr !== "$0" ? "var(--green)" : "var(--muted)"};font-weight:700;">
+        ${keepStr} <span style="color:var(--blue);font-weight:400;">${isSplit ? "🔀" : "✎"}</span>
+      </td>
     </tr>`;
   }).join("");
 
@@ -2170,7 +2183,7 @@ function renderSheetTab() {
     if (mSum.allMonthRows.length <= 1) return "";
     const totalGross = mSum.baseGrossSum + mSum.otGross;
     return `<tr style="background:rgba(16,185,129,0.08);border-top:1px solid rgba(16,185,129,0.35);">
-      <td colspan="6" style="white-space:normal;font-size:12px;line-height:1.5;padding:9px 8px;">
+      <td colspan="3" style="white-space:normal;font-size:12px;line-height:1.5;padding:9px 8px;">
         🔗 <b style="color:#34D399;">${ym} 撈埋出糧合計</b>：總收入 <b>${fmtNum(totalGross)}</b> − 全月 MPF <b style="color:#FCA5A5;">${fmtNum(mSum.mpfSum)}</b>${mSum.mpfSum >= 1500 ? " (撈埋過$30,000上限封頂)" : ""} ＝ 實收 <b style="color:#34D399;font-size:13.5px;">${fmtNum(mSum.netSum)}</b>
       </td>
     </tr>`;
@@ -2835,7 +2848,7 @@ function openBackupModal() {
     `;
   }
 
-  openModal("📊 備份及還原 v5.0（突破 4,000 字限制）", `
+  openModal("📊 備份及還原 v1.0（突破 4,000 字限制）", `
     <div class="bk-group" style="border-color:rgba(56,189,248,0.5);background:rgba(56,189,248,0.06);">
       <div class="bk-hdr">
         <span class="bk-title" style="color:#7DD3FC;">⚡ 全機 JSON 備份碼（無字數上限）</span>
