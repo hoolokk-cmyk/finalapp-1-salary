@@ -874,6 +874,18 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
     </div>
 
     <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;flex-wrap:wrap;gap:6px;">
+        <div class="subtabs" style="margin-bottom:0;">
+          <button type="button" class="subtab active" id="otGrp-occur" onclick="setOtGroupBy('occur')">📅 按發生月</button>
+          <button type="button" class="subtab" id="otGrp-target" onclick="setOtGroupBy('target')">💰 按計入糧期</button>
+        </div>
+        <select class="inp" id="selOtSort" style="width:auto;padding:4px 8px;font-size:12px;" onchange="setOtSort(this.value)">
+          <option value="dateDesc">新 ➔ 舊</option>
+          <option value="dateAsc">舊 ➔ 新</option>
+          <option value="minsDesc">時數最多</option>
+          <option value="amtDesc">津貼最多</option>
+        </select>
+      </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
         <div class="subtabs" style="margin-bottom:0;">
           <button type="button" class="subtab active" id="otFlt-all" onclick="setOtFilter('all')">全部</button>
@@ -886,9 +898,9 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
         <table>
           <thead>
             <tr>
-              <th>日期</th>
-              <th>時段 / 時數</th>
-              <th style="text-align:right;">津貼 / 糧期</th>
+              <th>月份 / 次數</th>
+              <th style="text-align:right;">總時數</th>
+              <th style="text-align:right;">津貼 / 操作</th>
             </tr>
           </thead>
           <tbody id="tbOtList"></tbody>
@@ -1034,6 +1046,8 @@ function buildDefaultState() {
     activeSheetSub: "c2",
     showOldRows: false,
     otFilter: "all",
+    otGroupBy: "occur",
+    otSort: "dateDesc",
     cardNames: ["信用卡 1", "信用卡 2", "信用卡 3"],
     monthlyCards: {},
     workConfig: {
@@ -1998,10 +2012,36 @@ function saveOtRecord(dateStr, startStr, endStr, mins, allowance, targetMonth, m
 
 function setOtFilter(flt) {
   state.otFilter = flt;
-  ["all", "paid", "plain"].forEach(k => {
-    document.getElementById("otFlt-" + k).classList.toggle("active", k === flt);
-  });
+  saveAppState();
   renderOtTab();
+}
+
+function setOtGroupBy(grp) {
+  state.otGroupBy = grp;
+  saveAppState();
+  renderOtTab();
+}
+
+function setOtSort(srt) {
+  state.otSort = srt;
+  saveAppState();
+  renderOtTab();
+}
+
+function getFilteredOtLogs() {
+  const flt = state.otFilter || "all";
+  return state.otLogs.filter(o => {
+    if (flt === "paid") return Number(o.allowance) > 0;
+    if (flt === "plain") return !(Number(o.allowance) > 0);
+    return true;
+  });
+}
+
+function getOtGroupKey(o, grp) {
+  if (grp === "target") {
+    return (o.targetMonth && o.targetMonth.trim()) ? o.targetMonth.trim() : "__unassigned__";
+  }
+  return (o.date || "").slice(0, 7) || "__unknown__";
 }
 
 function renderOtTab() {
@@ -2011,14 +2051,27 @@ function renderOtTab() {
     : state.workConfig.workDays.map(d => dayNames[d]).join("");
   document.getElementById("btnWorkRule").textContent = `⚙️ ${wStr} · ${state.workConfig.offTime}收工 · 過${state.workConfig.allowanceTime} +$${state.workConfig.allowanceAmt} ✎`;
 
-  const list = state.otLogs.filter(o => {
-    if (state.otFilter === "paid") return o.allowance > 0;
-    if (state.otFilter === "plain") return !o.allowance;
-    return true;
-  });
+  const flt = state.otFilter || "all";
+  const grp = state.otGroupBy || "occur";
+  const srt = state.otSort || "dateDesc";
 
-  const totalMins = list.reduce((s, o) => s + (o.mins || 0), 0);
-  const totalAmt = list.reduce((s, o) => s + (o.allowance || 0), 0);
+  ["all", "paid", "plain"].forEach(k => {
+    const el = document.getElementById("otFlt-" + k);
+    if (el) el.classList.toggle("active", k === flt);
+  });
+  ["occur", "target"].forEach(k => {
+    const el = document.getElementById("otGrp-" + k);
+    if (el) el.classList.toggle("active", k === grp);
+  });
+  const sortSel = document.getElementById("selOtSort");
+  if (sortSel) sortSel.value = srt;
+
+  const paidBtn = document.getElementById("otFlt-paid");
+  if (paidBtn) paidBtn.textContent = `+$${state.workConfig.allowanceAmt}`;
+
+  const list = getFilteredOtLogs();
+  const totalMins = list.reduce((s, o) => s + (Number(o.mins) || 0), 0);
+  const totalAmt = list.reduce((s, o) => s + (Number(o.allowance) || 0), 0);
   document.getElementById("lblOtSummary").textContent = `${list.length}筆 · 共 ${fmtMins(totalMins)} · +${fmtNum(totalAmt)}`;
 
   const tb = document.getElementById("tbOtList");
@@ -2026,10 +2079,79 @@ function renderOtTab() {
     tb.innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:18px;">暫無 OT 紀錄</td></tr>`;
     return;
   }
-  tb.innerHTML = list.map(o => {
+
+  const groupMap = {};
+  list.forEach(o => {
+    const key = getOtGroupKey(o, grp);
+    if (!groupMap[key]) {
+      groupMap[key] = {
+        key,
+        label: key === "__unassigned__" ? "未計入糧期" : (key === "__unknown__" ? "未分類" : key),
+        items: [],
+        totalMins: 0,
+        totalAmt: 0,
+        paidCount: 0
+      };
+    }
+    const g = groupMap[key];
+    g.items.push(o);
+    g.totalMins += Number(o.mins) || 0;
+    const allow = Number(o.allowance) || 0;
+    g.totalAmt += allow;
+    if (allow > 0) g.paidCount++;
+  });
+
+  const groups = Object.values(groupMap).sort((a, b) => {
+    if (srt === "minsDesc") return (b.totalMins - a.totalMins) || b.key.localeCompare(a.key);
+    if (srt === "amtDesc") return (b.totalAmt - a.totalAmt) || b.key.localeCompare(a.key);
+    const aSpecial = a.key.startsWith("__");
+    const bSpecial = b.key.startsWith("__");
+    if (aSpecial !== bSpecial) return aSpecial ? 1 : -1;
+    return srt === "dateAsc" ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key);
+  });
+
+  tb.innerHTML = groups.map(g => {
+    const subParts = [`${g.items.length} 筆`];
+    if (g.paidCount > 0) subParts.push(`${g.paidCount}次+$${state.workConfig.allowanceAmt}`);
+    return `<tr class="row-click" onclick="openOtMonthModal('${escHtml(g.key)}')">
+      <td class="cell-wrap">
+        <b>${escHtml(g.label)}</b>
+        <div style="font-size:10.5px;color:var(--muted);">${subParts.join(" · ")}</div>
+      </td>
+      <td class="amt" style="text-align:right;font-weight:700;">${fmtMins(g.totalMins)}</td>
+      <td class="amt" style="text-align:right;">
+        <span style="color:${g.totalAmt > 0 ? "var(--green)" : "var(--muted)"};font-weight:700;">${g.totalAmt > 0 ? "+" + fmtNum(g.totalAmt) : "$0"}</span>
+        <span class="chip-btn" style="padding:2px 6px;font-size:11px;color:var(--blue);margin-left:4px;">明細 ▸</span>
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function openOtMonthModal(groupKey, modalSort) {
+  const grp = state.otGroupBy || "occur";
+  const srt = modalSort || state.otSort || "dateDesc";
+  const dayNames = ["日","一","二","三","四","五","六"];
+  const items = getFilteredOtLogs().filter(o => getOtGroupKey(o, grp) === groupKey);
+
+  if (items.length === 0) {
+    closeModal();
+    return;
+  }
+
+  items.sort((a, b) => {
+    if (srt === "minsDesc") return ((Number(b.mins) || 0) - (Number(a.mins) || 0)) || b.date.localeCompare(a.date);
+    if (srt === "amtDesc") return ((Number(b.allowance) || 0) - (Number(a.allowance) || 0)) || b.date.localeCompare(a.date);
+    return srt === "dateAsc" ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date);
+  });
+
+  const totMins = items.reduce((s, o) => s + (Number(o.mins) || 0), 0);
+  const totAmt = items.reduce((s, o) => s + (Number(o.allowance) || 0), 0);
+  const titleLabel = groupKey === "__unassigned__" ? "未計入糧期" : groupKey;
+
+  const rowsHtml = items.map(o => {
     const [y, m, d] = o.date.split("-").map(Number);
     const dow = dayNames[new Date(y, m - 1, d).getDay()];
-    return `<tr class="row-click" onclick="openEditOtModal('${o.id}')">
+    return `<tr class="row-click" onclick="openEditOtModal('${o.id}','${escHtml(groupKey)}')">
       <td class="cell-wrap">${o.date.slice(5)} (${dow})${o.memo ? `<div style="font-size:11px;color:var(--muted);">${escHtml(o.memo)}</div>` : ""}</td>
       <td>${o.start}–${o.end}<div style="font-size:11px;color:var(--muted);">${fmtMins(o.mins)}</div></td>
       <td class="amt" style="text-align:right;color:${o.allowance > 0 ? "var(--green)" : "var(--muted)"};font-weight:700;">
@@ -2038,6 +2160,33 @@ function renderOtTab() {
       </td>
     </tr>`;
   }).join("");
+
+  openModal(`📅 ${titleLabel} OT 明細`, `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+      <div style="font-size:12px;color:var(--muted);">共 <b>${items.length}</b> 筆 · <b>${fmtMins(totMins)}</b> · <b style="color:var(--green);">+${fmtNum(totAmt)}</b></div>
+      <select class="inp" style="width:auto;padding:4px 7px;font-size:11.5px;" onchange="openOtMonthModal('${escHtml(groupKey)}', this.value)">
+        <option value="dateDesc" ${srt === "dateDesc" ? "selected" : ""}>日期新 ➔ 舊</option>
+        <option value="dateAsc" ${srt === "dateAsc" ? "selected" : ""}>日期舊 ➔ 新</option>
+        <option value="minsDesc" ${srt === "minsDesc" ? "selected" : ""}>時數最多</option>
+        <option value="amtDesc" ${srt === "amtDesc" ? "selected" : ""}>津貼最多</option>
+      </select>
+    </div>
+    <div style="max-height:54vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:2px 6px;">
+      <table>
+        <thead>
+          <tr>
+            <th>日期</th>
+            <th>時段 / 時數</th>
+            <th style="text-align:right;">津貼 / 糧期</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-save" onclick="closeModal()">完成</button>
+    </div>
+  `);
 }
 
 /* =========================================================================
@@ -3694,9 +3843,11 @@ function saveWorkRule() {
   showToast("已儲存返工設定");
 }
 
-function openEditOtModal(id) {
+function openEditOtModal(id, returnGroupKey) {
   const o = state.otLogs.find(x => x.id === id);
   if (!o) return;
+  const retArg = returnGroupKey ? `'${escHtml(returnGroupKey)}'` : "''";
+  const cancelAction = returnGroupKey ? `openOtMonthModal('${escHtml(returnGroupKey)}')` : "closeModal()";
   openModal("修改 OT 紀錄", `
     <div style="margin-bottom:8px;">
       <label class="field-lbl">日期</label>
@@ -3727,14 +3878,14 @@ function openEditOtModal(id) {
       <input type="text" class="inp" id="meMemo" value="${escHtml(o.memo)}">
     </div>
     <div class="modal-actions">
-      <button type="button" class="btn-danger" onclick="deleteOtLog('${o.id}')">🗑️</button>
-      <button type="button" class="btn-cancel" onclick="closeModal()">取消</button>
-      <button type="button" class="btn-save" onclick="saveEditOt('${o.id}')">💾 儲存</button>
+      <button type="button" class="btn-danger" onclick="deleteOtLog('${o.id}',${retArg})">🗑️</button>
+      <button type="button" class="btn-cancel" onclick="${cancelAction}">取消</button>
+      <button type="button" class="btn-save" onclick="saveEditOt('${o.id}',${retArg})">💾 儲存</button>
     </div>
   `);
 }
 
-function saveEditOt(id) {
+function saveEditOt(id, returnGroupKey) {
   const o = state.otLogs.find(x => x.id === id);
   if (!o) return;
   const date = document.getElementById("meDate").value;
@@ -3747,16 +3898,25 @@ function saveEditOt(id) {
   if (targetMonth) ensureMonthExists(targetMonth);
   Object.assign(o, { date, start, end, mins: dur.mins, allowance, targetMonth: allowance > 0 ? targetMonth : "", memo });
   saveAppState();
-  closeModal();
   renderAll();
+  if (returnGroupKey) {
+    openOtMonthModal(returnGroupKey);
+  } else {
+    closeModal();
+  }
   showToast("已更新 OT");
 }
 
-function deleteOtLog(id) {
+function deleteOtLog(id, returnGroupKey) {
   state.otLogs = state.otLogs.filter(x => x.id !== id);
   saveAppState();
-  closeModal();
   renderAll();
+  if (returnGroupKey) {
+    openOtMonthModal(returnGroupKey);
+  } else {
+    closeModal();
+  }
+  showToast("🗑️ 已刪除 OT 紀錄");
 }
 
 function openHolidayModal(selectedYear) {
