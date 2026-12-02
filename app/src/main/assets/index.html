@@ -1058,7 +1058,7 @@ function buildDefaultState() {
       { id: "r_2609", contractId: "c1", monthKey: "2026-09", label: "2026-09", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 342, netOverride: null, pastNoTrack: true },
       { id: "r_2610", contractId: "c1", monthKey: "2026-10", label: "2026-10", periodNote: "", gross: 26500, mpfMode: "pct5", mpfCustom: 0, extraNet: 114, netOverride: null, pastNoTrack: true },
       { id: "r_2611_c1", contractId: "c1", monthKey: "2026-11", label: "2026-11 (舊約)", periodNote: "1–12/11 (12日)", gross: 10600, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null, splitDay: 13 },
-      { id: "r_grat_c1", contractId: "c1", monthKey: "2026-11", label: "End contract Gratuity", periodNote: "約滿酬金", gross: 0, mpfMode: "cap1500", mpfCustom: 0, extraNet: 0, netOverride: null, isGratuity: true },
+      { id: "r_grat_c1", contractId: "c1", monthKey: "2026-11", label: "End contract Gratuity", periodNote: "約滿酬金", gross: 0, mpfMode: "cap1500", mpfCustom: 0, extraNet: 0, netOverride: null, gratKeepOverride: null, isGratuity: true },
       { id: "r_2611_c2", contractId: "c2", monthKey: "2026-11", label: "2026-11 (新約)", periodNote: "13–30/11 (18日)", gross: 16458, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null, splitDay: 13 },
       { id: "r_2612_c2", contractId: "c2", monthKey: "2026-12", label: "2026-12", periodNote: "", gross: 27430, mpfMode: "pct5", mpfCustom: 0, extraNet: 0, netOverride: null }
     ],
@@ -1095,6 +1095,9 @@ function normalizeAndMigrateState(rawObj) {
         }
         if (r.mpfMode === "none" && Number(r.gross) > 0) {
           r.mpfMode = "cap1500";
+        }
+        if (r.gratKeepOverride === undefined) {
+          r.gratKeepOverride = null;
         }
       }
     });
@@ -1392,6 +1395,15 @@ function calcRowFigures(row, dynamicOtGross) {
   return { grossTotal, mpf, net };
 }
 
+function getGratuityActualKeep(row, fallbackNet) {
+  if (!row) return 0;
+  if (row.gratKeepOverride !== null && row.gratKeepOverride !== undefined && row.gratKeepOverride !== "") {
+    return Number(row.gratKeepOverride) || 0;
+  }
+  if (fallbackNet !== undefined) return Number(fallbackNet) || 0;
+  return calcRowFigures(row).net || 0;
+}
+
 function calcMonthSummary(ym) {
   ensureMonthExists(ym);
   const allMonthRows = state.rows.filter(r => getRowEffectiveMonth(r) === ym);
@@ -1403,12 +1415,16 @@ function calcMonthSummary(ym) {
   let mpfSum = 0;
   let netSum = 0;
   let gratNetSum = 0;
+  let gratKeepSum = 0;
 
   pack.list.forEach(f => {
     baseGrossSum += Number(f.row.gross) || 0;
     mpfSum += f.mpf;
     netSum += f.net;
-    if (f.row.isGratuity) gratNetSum += f.net;
+    if (f.row.isGratuity) {
+      gratNetSum += f.net;
+      gratKeepSum += getGratuityActualKeep(f.row, f.net);
+    }
   });
 
   const meta = state.monthMeta[ym] || { mumAmt: 7000, floorAmt: 3000 };
@@ -1423,10 +1439,11 @@ function calcMonthSummary(ym) {
   let salaryOnlyKeep;
   if (meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined) {
     salaryOnlyKeep = Number(meta.settledKeepOverride);
-    projectedKeep = Math.round((salaryOnlyKeep + gratNetSum) * 100) / 100;
+    projectedKeep = Math.round((salaryOnlyKeep + gratKeepSum) * 100) / 100;
   } else {
-    projectedKeep = Math.round((floorAmt + remaining) * 100) / 100;
-    salaryOnlyKeep = Math.round((projectedKeep - gratNetSum) * 100) / 100;
+    const rawTotalKeep = Math.round((floorAmt + remaining) * 100) / 100;
+    salaryOnlyKeep = Math.round((rawTotalKeep - gratNetSum) * 100) / 100;
+    projectedKeep = Math.round((salaryOnlyKeep + gratKeepSum) * 100) / 100;
   }
 
   return {
@@ -1438,6 +1455,7 @@ function calcMonthSummary(ym) {
     mpfSum: Math.round(mpfSum * 100) / 100,
     netSum: Math.round(netSum * 100) / 100,
     gratNetSum: Math.round(gratNetSum * 100) / 100,
+    gratKeepSum: Math.round(gratKeepSum * 100) / 100,
     mumAmt: Number(meta.mumAmt) || 0,
     floorAmt,
     poolAfterMum,
@@ -2103,9 +2121,12 @@ function renderSheetTab() {
     const otShare = fig.otShare || 0;
     const extraDisplay = (Number(r.extraNet) || 0) + Math.round(otShare * (r.mpfMode === "none" ? 1 : 0.95) * 100) / 100;
 
+    const hasGratKeepOv = r.isGratuity && (r.gratKeepOverride !== null && r.gratKeepOverride !== undefined && r.gratKeepOverride !== "");
+    const actualGratKeep = r.isGratuity ? getGratuityActualKeep(r, fig.net) : 0;
+
     let keepStr = "—";
     if (r.isGratuity) {
-      keepStr = fig.net > 0 ? fmtNum(fig.net) : "—";
+      keepStr = (actualGratKeep > 0 || hasGratKeepOv) ? fmtNum(actualGratKeep) : "—";
     } else if (effYm >= "2026-11" && !r.pastNoTrack) {
       const mSum = calcMonthSummary(effYm);
       const rowKeepVal = mSum.gratNetSum > 0 ? mSum.salaryOnlyKeep : mSum.projectedKeep;
@@ -2115,9 +2136,11 @@ function renderSheetTab() {
     const clickAction = isSplit ? `openSplitMonthModal('${effYm}')` : `openRowEditor('${r.id}','${contract.id}')`;
     let mpfSub = "免MPF";
     if (r.mpfMode === "none") {
-      mpfSub = "免MPF";
+      mpfSub = hasGratKeepOv ? `免MPF · 實Keep ${fmtNum(actualGratKeep)}` : "免MPF";
     } else if (r.isGratuity && fig.isPooledMonth && fig.mpf === 0 && fig.grossTotal > 0) {
-      mpfSub = "MPF喺人工扣 · 全數Keep";
+      mpfSub = hasGratKeepOv
+        ? `MPF喺人工扣 · 實Keep ${fmtNum(actualGratKeep)}`
+        : "MPF喺人工扣 · 全數Keep";
     } else if (fig.mpf > 0) {
       const raw5 = Math.round(fig.grossTotal * 0.05 * 100) / 100;
       mpfSub = fig.isCapped1500 && Math.abs(fig.mpf - raw5) > 0.01
@@ -2250,7 +2273,7 @@ function buildSalaryMatrix() {
       (r.netOverride !== null && r.netOverride !== undefined) ? r.netOverride : "",
       (r.monthKey && !r.pastNoTrack) ? (meta.mumAmt ?? 7000) : "",
       (r.monthKey && !r.pastNoTrack) ? (meta.floorAmt ?? 3000) : "",
-      (meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined) ? meta.settledKeepOverride : "",
+      r.isGratuity ? ((r.gratKeepOverride !== null && r.gratKeepOverride !== undefined && r.gratKeepOverride !== "") ? r.gratKeepOverride : "") : ((meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined) ? meta.settledKeepOverride : ""),
       r.isGratuity ? "是" : "否"
     ]);
   });
@@ -2372,6 +2395,7 @@ function applySalaryMatrix(matrix) {
       mpfCustom,
       extraNet,
       netOverride,
+      gratKeepOverride: (isGrat && keepOvRaw !== "") ? parseCleanNum(keepOvRaw) : null,
       pastNoTrack: isPastNoTrack,
       isGratuity: isGrat
     });
@@ -2811,7 +2835,7 @@ function openBackupModal() {
     `;
   }
 
-  openModal("📊 備份及還原 v4.9（突破 4,000 字限制）", `
+  openModal("📊 備份及還原 v5.0（突破 4,000 字限制）", `
     <div class="bk-group" style="border-color:rgba(56,189,248,0.5);background:rgba(56,189,248,0.06);">
       <div class="bk-hdr">
         <span class="bk-title" style="color:#7DD3FC;">⚡ 全機 JSON 備份碼（無字數上限）</span>
@@ -3105,9 +3129,13 @@ function openSplitMonthModal(ym) {
         <input type="text" inputmode="decimal" class="inp" id="spGratGross" value="${gratVal}" oninput="previewSplitCalc('${ym}')" placeholder="例如 31800">
       </div>
       <div>
-        <label class="field-lbl">全月實際 Keep 覆寫 (留空自動)</label>
-        <input type="text" inputmode="decimal" class="inp" id="spKeepOv" value="${meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined ? meta.settledKeepOverride : ""}" placeholder="例如 30300">
+        <label class="field-lbl">🐷 完約金實際 Keep (留空＝全數)</label>
+        <input type="text" inputmode="decimal" class="inp" id="spGratKeepOv" value="${(rGrat && rGrat.gratKeepOverride !== null && rGrat.gratKeepOverride !== undefined) ? rGrat.gratKeepOverride : ""}" oninput="previewSplitCalc('${ym}')" placeholder="例如 31800">
       </div>
+    </div>
+    <div style="margin-bottom:8px;">
+      <label class="field-lbl">人工實際 Keep 覆寫 (不含完約金，留空自動)</label>
+      <input type="text" inputmode="decimal" class="inp" id="spKeepOv" value="${meta.settledKeepOverride !== null && meta.settledKeepOverride !== undefined ? meta.settledKeepOverride : ""}" placeholder="例如 0">
     </div>
     <div id="spPreviewBox" style="padding:9px;border-radius:9px;background:#090E18;border:1px solid var(--border);font-size:12.5px;line-height:1.6;"></div>
     <div style="display:flex;gap:6px;margin-top:8px;">
@@ -3195,10 +3223,13 @@ function saveSplitMonth(ym, oldId, newId, gratId) {
   if (!rGrat && rOld) {
     rGrat = state.rows.find(x => x.isGratuity && x.contractId === rOld.contractId);
   }
+  const spGratKeepRaw = (document.getElementById("spGratKeepOv")?.value || "").trim();
+  const spGratKeepVal = spGratKeepRaw === "" ? null : parseCleanNum(spGratKeepRaw);
   if (rGrat) {
     rGrat.gross = gratGross;
     rGrat.monthKey = ym;
     rGrat.mpfMode = mpfMode === "none" ? "none" : "cap1500";
+    rGrat.gratKeepOverride = spGratKeepVal;
   } else if (gratGross > 0 && rOld) {
     state.rows.push({
       id: "r_grat_" + Date.now(),
@@ -3211,6 +3242,7 @@ function saveSplitMonth(ym, oldId, newId, gratId) {
       mpfCustom: 0,
       extraNet: 0,
       netOverride: null,
+      gratKeepOverride: spGratKeepVal,
       isGratuity: true
     });
   }
@@ -3296,20 +3328,46 @@ function toggleFinalMonthGratuityBox(contractId) {
   const existingGrat = state.rows.find(r => r.isGratuity && (getRowEffectiveMonth(r) === ym || r.contractId === contract.id));
   const suggestedGrat = Math.round((Number(contract.baseSalary) || 0) * 12 * 0.1);
   const curGrat = existingGrat ? (Number(existingGrat.gross) || 0) : suggestedGrat;
+  const curGratKeep = (existingGrat && existingGrat.gratKeepOverride !== null && existingGrat.gratKeepOverride !== undefined) ? existingGrat.gratKeepOverride : "";
 
   box.style.display = "block";
   box.innerHTML = `
     <div style="font-size:12px;color:#FBBF24;font-weight:700;margin-bottom:6px;line-height:1.45;">
-      🎁 合約最後一個月：系統會將呢個月嘅人工同完約金撈埋一次過計 MPF（全月上限 $1,500）。
+      🎁 合約最後一個月：系統會將呢個月嘅人工同完約金撈埋一次過計 MPF（全月上限 $1,500），MPF 直接喺人工嗰邊扣。
     </div>
-    <div style="display:flex;align-items:center;gap:6px;">
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:7px;">
       <div style="flex:1;">
         <label class="field-lbl">完約酬金 Gratuity ($)</label>
         <input type="text" inputmode="decimal" class="inp" id="mrGratGross" value="${curGrat}" placeholder="例如 ${suggestedGrat}">
       </div>
       <button type="button" class="chip-btn" style="margin-top:16px;color:#34D399;border-color:rgba(16,185,129,0.4);" onclick="document.getElementById('mrGratGross').value='${suggestedGrat}'">套用10% ($${suggestedGrat.toLocaleString()})</button>
     </div>
+    <div>
+      <label class="field-lbl">🐷 完約金實際 Keep 幾多 ($，留空＝全數 Keep)</label>
+      <input type="text" inputmode="decimal" class="inp" id="mrGratKeepOvFromFinal" value="${curGratKeep}" placeholder="留空即全數 Keep">
+    </div>
   `;
+}
+
+function previewGratKeepInEditor() {
+  const lbl = document.getElementById("lblGratKeepPreview");
+  const grossEl = document.getElementById("mrGross");
+  const extraEl = document.getElementById("mrExtra");
+  const ovEl = document.getElementById("mrGratKeepOv");
+  if (!lbl || !grossEl || !ovEl) return;
+  const gross = parseCleanNum(grossEl.value);
+  const extra = extraEl ? parseCleanNum(extraEl.value) : 0;
+  const net = Math.round((gross + extra) * 100) / 100;
+  const raw = ovEl.value.trim();
+  if (raw === "") {
+    lbl.style.color = "#34D399";
+    lbl.textContent = `目前設定：全數 Keep（${fmtNum(net)}）`;
+  } else {
+    const ov = parseCleanNum(raw);
+    const used = Math.round((net - ov) * 100) / 100;
+    lbl.style.color = "#7DD3FC";
+    lbl.textContent = `完約金實收 ${fmtNum(net)} · 實際 Keep ${fmtNum(ov)}${used > 0 ? `（撥走/已用 ${fmtNum(used)}）` : ""}`;
+  }
 }
 
 function openRowEditor(rowId, contractId, presetYm, presetFinalChoice) {
@@ -3347,6 +3405,7 @@ function openRowEditor(rowId, contractId, presetYm, presetFinalChoice) {
   const ym = r ? r.monthKey : defaultNextYm;
   const isGratRow = !!(r && r.isGratuity);
   const isFinal = presetFinalChoice !== undefined ? (presetFinalChoice === "yes") : isMonthPooledWithGratuity(ym);
+  const gratKeepVal = (r && r.gratKeepOverride !== null && r.gratKeepOverride !== undefined) ? r.gratKeepOverride : "";
 
   openModal(r ? `修改 ${r.label}` : `新增 ${ym} 糧單行`, `
     <div class="form-grid-2" style="margin-bottom:8px;">
@@ -3371,8 +3430,8 @@ function openRowEditor(rowId, contractId, presetYm, presetFinalChoice) {
     ` : ""}
     <div class="form-grid-2" style="margin-bottom:8px;">
       <div>
-        <label class="field-lbl">底薪 / 金額 Gross ($)</label>
-        <input type="text" inputmode="decimal" class="inp" id="mrGross" value="${r ? r.gross : contract.baseSalary}">
+        <label class="field-lbl">${isGratRow ? "完約金總額 Gross ($)" : "底薪 / 金額 Gross ($)"}</label>
+        <input type="text" inputmode="decimal" class="inp" id="mrGross" value="${r ? r.gross : contract.baseSalary}" oninput="if(document.getElementById('mrGratKeepOv'))previewGratKeepInEditor()">
       </div>
       <div>
         <label class="field-lbl">MPF 規則</label>
@@ -3383,10 +3442,23 @@ function openRowEditor(rowId, contractId, presetYm, presetFinalChoice) {
         </select>
       </div>
     </div>
+    ${isGratRow ? `
+      <div style="background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.42);border-radius:10px;padding:9px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;flex-wrap:wrap;">
+          <label class="field-lbl" style="margin-bottom:0;color:#34D399;font-weight:800;">🐷 完約金實際 Keep 幾多 ($)</label>
+          <div style="display:flex;gap:4px;">
+            <button type="button" class="chip-btn" style="padding:2px 7px;font-size:11px;color:#34D399;" onclick="document.getElementById('mrGratKeepOv').value='';previewGratKeepInEditor()">全數Keep</button>
+            <button type="button" class="chip-btn" style="padding:2px 7px;font-size:11px;color:#FDA4AF;" onclick="document.getElementById('mrGratKeepOv').value='0';previewGratKeepInEditor()">設為$0</button>
+          </div>
+        </div>
+        <input type="text" inputmode="decimal" class="inp" id="mrGratKeepOv" value="${gratKeepVal}" oninput="previewGratKeepInEditor()" placeholder="留空＝全數 Keep (${fmtNum(r ? r.gross : 0)})">
+        <div id="lblGratKeepPreview" style="font-size:11.5px;margin-top:5px;font-weight:700;color:#34D399;"></div>
+      </div>
+    ` : ""}
     <div class="form-grid-2" style="margin-bottom:8px;">
       <div>
         <label class="field-lbl">Extra Pay 實袋 ($)</label>
-        <input type="text" inputmode="decimal" class="inp" id="mrExtra" value="${r ? r.extraNet : 0}">
+        <input type="text" inputmode="decimal" class="inp" id="mrExtra" value="${r ? r.extraNet : 0}" oninput="if(document.getElementById('mrGratKeepOv'))previewGratKeepInEditor()">
       </div>
       <div>
         <label class="field-lbl">時段備註</label>
@@ -3401,6 +3473,8 @@ function openRowEditor(rowId, contractId, presetYm, presetFinalChoice) {
   `);
   if (!isGratRow) {
     toggleFinalMonthGratuityBox(contract.id);
+  } else {
+    previewGratKeepInEditor();
   }
 }
 
@@ -3414,9 +3488,15 @@ function saveRowEditor(rowId, contractId) {
 
   if (monthKey) ensureMonthExists(monthKey, !rowId);
   const isGratFlag = !monthKey || /gratuity|酬金/i.test(label);
+  const directGratKeepEl = document.getElementById("mrGratKeepOv");
+  const directGratKeepVal = directGratKeepEl ? (directGratKeepEl.value.trim() === "" ? null : parseCleanNum(directGratKeepEl.value)) : undefined;
+
   if (rowId) {
     const r = state.rows.find(x => x.id === rowId);
-    if (r) Object.assign(r, { label, monthKey, gross, mpfMode, extraNet, periodNote, isGratuity: r.isGratuity || isGratFlag });
+    if (r) {
+      Object.assign(r, { label, monthKey, gross, mpfMode, extraNet, periodNote, isGratuity: r.isGratuity || isGratFlag });
+      if (directGratKeepVal !== undefined) r.gratKeepOverride = directGratKeepVal;
+    }
   } else {
     state.rows.push({
       id: "r_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
@@ -3429,6 +3509,7 @@ function saveRowEditor(rowId, contractId) {
       mpfCustom: 0,
       extraNet,
       netOverride: null,
+      gratKeepOverride: directGratKeepVal !== undefined ? directGratKeepVal : null,
       isGratuity: isGratFlag
     });
   }
@@ -3440,6 +3521,9 @@ function saveRowEditor(rowId, contractId) {
   }
 
   const gratInp = document.getElementById("mrGratGross");
+  const finalGratKeepEl = document.getElementById("mrGratKeepOvFromFinal");
+  const finalGratKeepVal = (finalGratKeepEl && finalGratKeepEl.value.trim() !== "") ? parseCleanNum(finalGratKeepEl.value) : null;
+
   if (isFinalChoice && gratInp && monthKey && !isGratFlag) {
     const gratGross = Math.max(0, parseCleanNum(gratInp.value));
     let rGrat = state.rows.find(x => x.isGratuity && (getRowEffectiveMonth(x) === monthKey || x.contractId === contractId));
@@ -3447,6 +3531,7 @@ function saveRowEditor(rowId, contractId) {
       rGrat.gross = gratGross;
       rGrat.monthKey = monthKey;
       rGrat.mpfMode = mpfMode === "none" ? "none" : "cap1500";
+      rGrat.gratKeepOverride = finalGratKeepVal;
     } else {
       state.rows.push({
         id: "r_grat_" + Date.now(),
@@ -3459,6 +3544,7 @@ function saveRowEditor(rowId, contractId) {
         mpfCustom: 0,
         extraNet: 0,
         netOverride: null,
+        gratKeepOverride: finalGratKeepVal,
         isGratuity: true
       });
     }
@@ -3469,7 +3555,11 @@ function saveRowEditor(rowId, contractId) {
   saveAppState();
   closeModal();
   renderAll();
-  showToast(isFinalChoice ? `✅ 已儲存並將 ${monthKey} 人工與完約金撈埋計 MPF` : "已儲存糧單行");
+  if (isGratFlag && directGratKeepVal !== null) {
+    showToast(`✅ 已設定完約金實際 Keep ${fmtNum(directGratKeepVal)}`);
+  } else {
+    showToast(isFinalChoice ? `✅ 已儲存並將 ${monthKey} 人工與完約金撈埋計 MPF` : "已儲存糧單行");
+  }
 }
 
 function cleanupOrphanMonthState(ym) {
