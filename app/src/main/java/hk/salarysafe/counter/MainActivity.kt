@@ -93,7 +93,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val results = JSONArray()
                 val tokenRegex = Regex("(?<![A-Za-z])(AL|CL)(?![A-Za-z])", RegexOption.IGNORE_CASE)
-                val halfDayRegex = Regex("(?<![A-Za-z])(AM|PM)(?![A-Za-z])|0\.5|半日", RegexOption.IGNORE_CASE)
+                val halfDayRegex = Regex("(?<![A-Za-z])(AM|PM)(?![A-Za-z])|0\\.5|半日", RegexOption.IGNORE_CASE)
 
                 val utcFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
                     timeZone = TimeZone.getTimeZone("UTC")
