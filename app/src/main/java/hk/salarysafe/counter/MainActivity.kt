@@ -1,3 +1,4 @@
+```kotlin
 package hk.salarysafe.counter
 
 import android.annotation.SuppressLint
@@ -225,7 +226,7 @@ class MainActivity : AppCompatActivity() {
         return sb.toString()
     }
 
-    private fun buildXlsxBytes(salaryRows: JSONArray, otRows: JSONArray, cardRows: JSONArray): ByteArray {
+    private fun buildXlsxBytes(salaryRows: JSONArray, otRows: JSONArray, cardRows: JSONArray, bankRows: JSONArray): ByteArray {
         val baos = ByteArrayOutputStream()
         ZipOutputStream(baos).use { zos ->
             fun putEntry(name: String, xml: String) {
@@ -242,6 +243,7 @@ class MainActivity : AppCompatActivity() {
   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
 </Types>""")
 
             putEntry("_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -255,6 +257,7 @@ class MainActivity : AppCompatActivity() {
     <sheet name="Salary_糧單" sheetId="1" r:id="rId1"/>
     <sheet name="OT_紀錄" sheetId="2" r:id="rId2"/>
     <sheet name="Card_卡數" sheetId="3" r:id="rId3"/>
+    <sheet name="Bank_銀行" sheetId="4" r:id="rId4"/>
   </sheets>
 </workbook>""")
 
@@ -263,11 +266,13 @@ class MainActivity : AppCompatActivity() {
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
   <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
   <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
+  <Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/>
 </Relationships>""")
 
             putEntry("xl/worksheets/sheet1.xml", buildSheetXml(salaryRows))
             putEntry("xl/worksheets/sheet2.xml", buildSheetXml(otRows))
             putEntry("xl/worksheets/sheet3.xml", buildSheetXml(cardRows))
+            putEntry("xl/worksheets/sheet4.xml", buildSheetXml(bankRows))
         }
         return baos.toByteArray()
     }
@@ -525,7 +530,8 @@ class MainActivity : AppCompatActivity() {
                 val sal = obj.optJSONArray("salary") ?: JSONArray()
                 val ot = obj.optJSONArray("ot") ?: JSONArray()
                 val card = obj.optJSONArray("card") ?: JSONArray()
-                pendingExportBytes = buildXlsxBytes(sal, ot, card)
+                val bank = obj.optJSONArray("bank") ?: JSONArray()
+                pendingExportBytes = buildXlsxBytes(sal, ot, card, bank)
                 pendingExportLabel = suggestedName
                 runOnUiThread {
                     createFileLauncher.launch(suggestedName.ifBlank { "SalarySafe.xlsx" })
@@ -568,3 +574,4 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+```
