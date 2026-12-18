@@ -1,9 +1,11 @@
 package hk.salarysafe.counter
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -11,6 +13,7 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.CalendarContract
 import android.util.Xml
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
@@ -24,6 +27,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONArray
@@ -34,6 +38,10 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.Executors
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -62,6 +70,151 @@ class MainActivity : AppCompatActivity() {
             }
         }
         pendingExportBytes = null
+    }
+
+    private val requestCalendarPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted: Boolean ->
+        if (granted) {
+            fetchLeaveEventsAsync()
+        } else {
+            runOnUiThread {
+                Toast.makeText(this, "需要日曆讀取權限先可以同步 AL / CL", Toast.LENGTH_SHORT).show()
+                webView.evaluateJavascript(
+                    "window.onNativeLeaveCalendarLoaded && window.onNativeLeaveCalendarLoaded('denied', '[]');",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun fetchLeaveEventsAsync() {
+        ioExecutor.execute {
+            try {
+                val results = JSONArray()
+                val tokenRegex = Regex("(?<![A-Za-z])(AL|CL)(?![A-Za-z])", RegexOption.IGNORE_CASE)
+                val halfDayRegex = Regex("(?<![A-Za-z])(AM|PM)(?![A-Za-z])|0\.5|半日", RegexOption.IGNORE_CASE)
+
+                val utcFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val localFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+
+                val projection = arrayOf(
+                    CalendarContract.Events._ID,
+                    CalendarContract.Events.TITLE,
+                    CalendarContract.Events.DTSTART,
+                    CalendarContract.Events.DTEND,
+                    CalendarContract.Events.ALL_DAY
+                )
+                val selection = "${CalendarContract.Events.DELETED} = 0 AND ${CalendarContract.Events.DTSTART} IS NOT NULL"
+                val sortOrder = "${CalendarContract.Events.DTSTART} DESC"
+
+                val seenKeys = mutableSetOf<String>()
+
+                contentResolver.query(
+                    CalendarContract.Events.CONTENT_URI,
+                    projection,
+                    selection,
+                    null,
+                    sortOrder
+                )?.use { cursor ->
+                    val idxId = cursor.getColumnIndex(CalendarContract.Events._ID)
+                    val idxTitle = cursor.getColumnIndex(CalendarContract.Events.TITLE)
+                    val idxStart = cursor.getColumnIndex(CalendarContract.Events.DTSTART)
+                    val idxEnd = cursor.getColumnIndex(CalendarContract.Events.DTEND)
+                    val idxAllDay = cursor.getColumnIndex(CalendarContract.Events.ALL_DAY)
+
+                    while (cursor.moveToNext()) {
+                        val title = (if (idxTitle >= 0) cursor.getString(idxTitle) else null)?.trim() ?: continue
+                        val match = tokenRegex.find(title) ?: continue
+                        val leaveType = match.groupValues[1].uppercase(Locale.US)
+
+                        val dtStart = if (idxStart >= 0 && !cursor.isNull(idxStart)) cursor.getLong(idxStart) else continue
+                        val dtEndRaw = if (idxEnd >= 0 && !cursor.isNull(idxEnd)) cursor.getLong(idxEnd) else dtStart
+                        val allDay = (if (idxAllDay >= 0 && !cursor.isNull(idxAllDay)) cursor.getInt(idxAllDay) else 0) == 1
+                        val evId = if (idxId >= 0 && !cursor.isNull(idxId)) cursor.getLong(idxId).toString() else ""
+
+                        val startDateStr: String
+                        val endDateStr: String
+                        val dayCount: Double
+
+                        if (allDay) {
+                            val calStart = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                                timeInMillis = dtStart
+                                set(Calendar.HOUR_OF_DAY, 0)
+                                set(Calendar.MINUTE, 0)
+                                set(Calendar.SECOND, 0)
+                                set(Calendar.MILLISECOND, 0)
+                            }
+                            // All-day DTEND is exclusive midnight UTC
+                            val calEnd = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                                timeInMillis = if (dtEndRaw > dtStart) dtEndRaw - 1L else dtStart
+                                set(Calendar.HOUR_OF_DAY, 0)
+                                set(Calendar.MINUTE, 0)
+                                set(Calendar.SECOND, 0)
+                                set(Calendar.MILLISECOND, 0)
+                            }
+                            if (calEnd.before(calStart)) calEnd.timeInMillis = calStart.timeInMillis
+                            startDateStr = utcFmt.format(calStart.time)
+                            endDateStr = utcFmt.format(calEnd.time)
+                            val diffDays = Math.round((calEnd.timeInMillis - calStart.timeInMillis) / 86400000.0).toInt() + 1
+                            dayCount = if (diffDays == 1 && halfDayRegex.containsMatchIn(title)) 0.5 else diffDays.coerceAtLeast(1).toDouble()
+                        } else {
+                            val calStart = Calendar.getInstance().apply {
+                                timeInMillis = dtStart
+                                set(Calendar.HOUR_OF_DAY, 0)
+                                set(Calendar.MINUTE, 0)
+                                set(Calendar.SECOND, 0)
+                                set(Calendar.MILLISECOND, 0)
+                            }
+                            val endEffective = if (dtEndRaw > dtStart) dtEndRaw - 1L else dtStart
+                            val calEnd = Calendar.getInstance().apply {
+                                timeInMillis = endEffective
+                                set(Calendar.HOUR_OF_DAY, 0)
+                                set(Calendar.MINUTE, 0)
+                                set(Calendar.SECOND, 0)
+                                set(Calendar.MILLISECOND, 0)
+                            }
+                            if (calEnd.before(calStart)) calEnd.timeInMillis = calStart.timeInMillis
+                            startDateStr = localFmt.format(calStart.time)
+                            endDateStr = localFmt.format(calEnd.time)
+                            val diffDays = Math.round((calEnd.timeInMillis - calStart.timeInMillis) / 86400000.0).toInt() + 1
+                            dayCount = if (diffDays == 1 && halfDayRegex.containsMatchIn(title)) 0.5 else diffDays.coerceAtLeast(1).toDouble()
+                        }
+
+                        val dedupKey = "$startDateStr|$endDateStr|$leaveType|$title"
+                        if (!seenKeys.add(dedupKey)) continue
+
+                        results.put(JSONObject().apply {
+                            put("id", "lv_${evId}_$startDateStr")
+                            put("startDate", startDateStr)
+                            put("endDate", endDateStr)
+                            put("days", dayCount)
+                            put("type", leaveType)
+                            put("title", title)
+                        })
+                    }
+                }
+
+                val escaped = JSONObject.quote(results.toString())
+                webView.post {
+                    webView.evaluateJavascript(
+                        "window.onNativeLeaveCalendarLoaded && window.onNativeLeaveCalendarLoaded('ok', $escaped);",
+                        null
+                    )
+                }
+            } catch (e: Exception) {
+                val msg = JSONObject.quote(e.message ?: "讀取失敗")
+                webView.post {
+                    Toast.makeText(this, "讀取日曆失敗: ${e.message}", Toast.LENGTH_LONG).show()
+                    webView.evaluateJavascript(
+                        "window.onNativeLeaveCalendarLoaded && window.onNativeLeaveCalendarLoaded('error', $msg);",
+                        null
+                    )
+                }
+            }
+        }
     }
 
     private val openFileLauncher = registerForActivityResult(
@@ -547,6 +700,21 @@ class MainActivity : AppCompatActivity() {
             pendingImportGroup = groupKey
             runOnUiThread {
                 openFileLauncher.launch(arrayOf("*/*"))
+            }
+        }
+
+        @JavascriptInterface
+        fun readLeaveCalendar() {
+            runOnUiThread {
+                val granted = ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.READ_CALENDAR
+                ) == PackageManager.PERMISSION_GRANTED
+                if (granted) {
+                    fetchLeaveEventsAsync()
+                } else {
+                    requestCalendarPermLauncher.launch(Manifest.permission.READ_CALENDAR)
+                }
             }
         }
 
