@@ -1,4 +1,3 @@
-```kotlin
 package hk.salarysafe.counter
 
 import android.annotation.SuppressLint
@@ -574,4 +573,3 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
-```
