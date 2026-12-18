@@ -88,8 +88,8 @@ button { cursor: pointer; border: none; background: none; }
 /* Main Tabs */
 .tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
   background: var(--card);
   padding: 4px;
   border-radius: 11px;
@@ -97,14 +97,90 @@ button { cursor: pointer; border: none; background: none; }
   margin-bottom: 10px;
 }
 .tab-btn {
-  padding: 8px 2px;
+  padding: 7px 1px;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--muted);
   text-align: center;
   white-space: nowrap;
 }
+
+/* Leave Tab */
+.leave-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.leave-stat-box {
+  background: #0A101C;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px 12px;
+}
+.leave-stat-label {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.leave-stat-val {
+  font-size: 24px;
+  font-weight: 900;
+  margin-top: 3px;
+}
+.leave-stat-val.al { color: #34D399; }
+.leave-stat-val.cl { color: #C4B5FD; }
+.leave-stat-unit { font-size: 12px; font-weight: 700; color: var(--muted); margin-left: 3px; }
+.leave-filter-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.leave-flt-btn {
+  flex: 1;
+  background: #0A101C;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 6px 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.leave-flt-btn.active {
+  background: var(--card-2);
+  color: var(--text);
+  border-color: #38BDF8;
+}
+.leave-month-grp { margin-bottom: 10px; }
+.leave-month-grp:last-child { margin-bottom: 0; }
+.leave-month-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--blue);
+  margin-bottom: 6px;
+}
+.leave-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #0A101C;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 10px;
+  margin-bottom: 6px;
+}
+.leave-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.leave-badge.al { background: rgba(16,185,129,0.16); color: #34D399; border: 1px solid rgba(16,185,129,0.35); }
+.leave-badge.cl { background: rgba(167,139,250,0.18); color: #DDD6FE; border: 1px solid rgba(167,139,250,0.35); }
 
 /* Bank Tab */
 .bank-shortcut {
@@ -916,6 +992,7 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
   <button type="button" class="tab-btn" id="tabBtn-card" onclick="switchTab('card')">💳 卡數</button>
   <button type="button" class="tab-btn" id="tabBtn-ot" onclick="switchTab('ot')">🌙 OT</button>
   <button type="button" class="tab-btn" id="tabBtn-sheet" onclick="switchTab('sheet')">📊 糧單</button>
+  <button type="button" class="tab-btn" id="tabBtn-leave" onclick="switchTab('leave')">🗓️ 假</button>
 </div>
 
 <!-- ==================== TAB 1: 3 CREDIT CARDS MONTHLY TRACKER ==================== -->
@@ -1191,6 +1268,45 @@ tr.row-click:active { background: rgba(255,255,255,0.06); }
   </div>
 </div>
 
+<!-- ==================== TAB 5: LEAVE (READ-ONLY FROM PHONE CALENDAR) ==================== -->
+<div class="tab-pane" id="pane-leave">
+  <div class="cycle-bar">
+    <div class="cycle-nav">
+      <button type="button" class="nav-arrow" onclick="stepLeaveYear(-1)">◀</button>
+      <span class="cycle-title" id="lblLeaveYear">2026 年</span>
+      <button type="button" class="nav-arrow" onclick="stepLeaveYear(1)">▶</button>
+    </div>
+    <button type="button" class="chip-btn" style="color:#7DD3FC;border-color:rgba(56,189,248,0.45);" onclick="syncLeaveCalendar()">🔄 同步日曆</button>
+  </div>
+
+  <div class="card">
+    <div class="leave-stat-grid">
+      <div class="leave-stat-box">
+        <div class="leave-stat-label"><span class="leave-badge al">AL</span>年假</div>
+        <div class="leave-stat-val al"><span id="lblLeaveSumAl">0</span><span class="leave-stat-unit">日</span></div>
+      </div>
+      <div class="leave-stat-box">
+        <div class="leave-stat-label"><span class="leave-badge cl">CL</span>補假</div>
+        <div class="leave-stat-val cl"><span id="lblLeaveSumCl">0</span><span class="leave-stat-unit">日</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="leave-filter-row">
+    <button type="button" class="leave-flt-btn active" id="leaveFlt-all" onclick="setLeaveFilter('all')">全部</button>
+    <button type="button" class="leave-flt-btn" id="leaveFlt-AL" onclick="setLeaveFilter('AL')">AL</button>
+    <button type="button" class="leave-flt-btn" id="leaveFlt-CL" onclick="setLeaveFilter('CL')">CL</button>
+  </div>
+
+  <div class="card">
+    <div class="cards-hdr">
+      <span class="cards-hdr-title">假期紀錄</span>
+      <span style="font-size:11px;color:var(--muted);" id="lblLeaveSyncTime">未同步</span>
+    </div>
+    <div id="leaveLogList"></div>
+  </div>
+</div>
+
 <!-- Universal Modal Container -->
 <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this)closeModal()">
   <div class="modal-box" id="modalBox">
@@ -1345,7 +1461,11 @@ function buildDefaultState() {
     bankBalance: 17856.6,
     bankLogs: [
       { id: "bk_init_20261218", date: "2026-12-18", type: "init", amount: 17856.6, memo: "初始銀行餘額" }
-    ]
+    ],
+    leaveLogs: [],
+    leaveLastSync: "",
+    leaveYear: new Date().getFullYear(),
+    leaveFilter: "all"
   };
 }
 
@@ -1407,6 +1527,10 @@ function normalizeAndMigrateState(rawObj) {
       { id: "bk_init_20261218", date: "2026-12-18", type: "init", amount: st.bankBalance, memo: "初始銀行餘額" }
     ];
   }
+  if (!Array.isArray(st.leaveLogs)) st.leaveLogs = [];
+  if (typeof st.leaveLastSync !== "string") st.leaveLastSync = "";
+  if (typeof st.leaveYear !== "number" || !Number.isFinite(st.leaveYear)) st.leaveYear = new Date().getFullYear();
+  if (!["all", "AL", "CL"].includes(st.leaveFilter)) st.leaveFilter = "all";
   return st;
 }
 
@@ -1767,9 +1891,9 @@ function applyBodyFlags() {
 }
 
 function switchTab(tab) {
-  if (!["bank", "card", "ot", "sheet"].includes(tab)) tab = "bank";
+  if (!["bank", "card", "ot", "sheet", "leave"].includes(tab)) tab = "bank";
   state.activeTab = tab;
-  ["bank", "card", "ot", "sheet"].forEach(t => {
+  ["bank", "card", "ot", "sheet", "leave"].forEach(t => {
     document.getElementById("tabBtn-" + t).classList.toggle("active", t === tab);
     document.getElementById("pane-" + t).classList.toggle("active", t === tab);
   });
@@ -4662,6 +4786,167 @@ function syncOfficialHolidays() {
     .catch(() => showToast("已啟用內置 2025–2036 離線紅日庫"));
 }
 
+/* =========================================================================
+   10. TAB 5: LEAVE (READ-ONLY AL / CL FROM PHONE CALENDAR)
+   ========================================================================= */
+function stepLeaveYear(delta) {
+  state.leaveYear = (Number(state.leaveYear) || new Date().getFullYear()) + delta;
+  saveAppState();
+  renderLeaveTab();
+}
+
+function setLeaveFilter(flt) {
+  state.leaveFilter = ["all", "AL", "CL"].includes(flt) ? flt : "all";
+  saveAppState();
+  renderLeaveTab();
+}
+
+function syncLeaveCalendar() {
+  if (window.AndroidBridge && typeof window.AndroidBridge.readLeaveCalendar === "function") {
+    showToast("正在同步手機日曆...");
+    window.AndroidBridge.readLeaveCalendar();
+  } else {
+    showToast("請用 Android App 同步手機日曆");
+  }
+}
+
+window.onNativeLeaveCalendarLoaded = function(status, payloadJson) {
+  if (status === "denied") {
+    showToast("未授權讀取日曆");
+    return;
+  }
+  if (status !== "ok") {
+    showToast("同步日曆失敗");
+    return;
+  }
+  try {
+    const arr = JSON.parse(payloadJson);
+    if (Array.isArray(arr)) {
+      state.leaveLogs = arr;
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      state.leaveLastSync = `${now.getMonth() + 1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      saveAppState();
+      haptic("tap");
+      renderLeaveTab();
+      showToast(`已同步 ${arr.length} 筆 AL / CL 紀錄`);
+    }
+  } catch (e) {
+    showToast("解析日曆資料失敗");
+  }
+};
+
+function fmtLeaveDays(n) {
+  const v = Math.round((Number(n) || 0) * 10) / 10;
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
+function getLeaveDow(dateStr) {
+  const parts = String(dateStr || "").split("-").map(Number);
+  if (parts.length !== 3) return "";
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  return ["日", "一", "二", "三", "四", "五", "六"][d.getDay()] || "";
+}
+
+function countLeaveDaysInYear(ev, yr) {
+  const start = String(ev.startDate || "");
+  const end = String(ev.endDate || start);
+  if (!start) return 0;
+  const yrStart = `${yr}-01-01`;
+  const yrEnd = `${yr}-12-31`;
+  if (end < yrStart || start > yrEnd) return 0;
+  if (start >= yrStart && end <= yrEnd) return Number(ev.days) || 1;
+  // Cross-year event: count exact days overlapping target year
+  const sStr = start < yrStart ? yrStart : start;
+  const eStr = end > yrEnd ? yrEnd : end;
+  const sParts = sStr.split("-").map(Number);
+  const eParts = eStr.split("-").map(Number);
+  const sDate = Date.UTC(sParts[0], sParts[1] - 1, sParts[2]);
+  const eDate = Date.UTC(eParts[0], eParts[1] - 1, eParts[2]);
+  return Math.max(0, Math.round((eDate - sDate) / 86400000) + 1);
+}
+
+function renderLeaveTab() {
+  const yrEl = document.getElementById("lblLeaveYear");
+  if (!yrEl) return;
+  const yr = Number(state.leaveYear) || new Date().getFullYear();
+  yrEl.textContent = `${yr} 年`;
+
+  const flt = ["all", "AL", "CL"].includes(state.leaveFilter) ? state.leaveFilter : "all";
+  ["all", "AL", "CL"].forEach(k => {
+    const btn = document.getElementById("leaveFlt-" + k);
+    if (btn) btn.classList.toggle("active", k === flt);
+  });
+
+  const syncEl = document.getElementById("lblLeaveSyncTime");
+  if (syncEl) {
+    syncEl.textContent = state.leaveLastSync ? `上次同步：${state.leaveLastSync}` : "未同步";
+  }
+
+  const logs = Array.isArray(state.leaveLogs) ? state.leaveLogs : [];
+  let sumAl = 0;
+  let sumCl = 0;
+  const yrItems = [];
+  logs.forEach(ev => {
+    const dInYr = countLeaveDaysInYear(ev, yr);
+    if (dInYr <= 0) return;
+    if (ev.type === "AL") sumAl += dInYr;
+    else if (ev.type === "CL") sumCl += dInYr;
+    yrItems.push({ ev, dInYr });
+  });
+
+  document.getElementById("lblLeaveSumAl").textContent = fmtLeaveDays(sumAl);
+  document.getElementById("lblLeaveSumCl").textContent = fmtLeaveDays(sumCl);
+
+  const shown = flt === "all" ? yrItems : yrItems.filter(x => x.ev.type === flt);
+  const listEl = document.getElementById("leaveLogList");
+  if (shown.length === 0) {
+    listEl.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:12.5px;padding:18px 8px;">${state.leaveLastSync ? "呢年未有紀錄" : "撳右上角「🔄 同步日曆」讀取 AL / CL"}</div>`;
+    return;
+  }
+
+  const groups = {};
+  shown.forEach(x => {
+    const start = String(x.ev.startDate || "");
+    const end = String(x.ev.endDate || start);
+    const displayStart = start < `${yr}-01-01` ? `${yr}-01-01` : start;
+    const mKey = displayStart.slice(0, 7);
+    (groups[mKey] = groups[mKey] || []).push(x);
+  });
+
+  const keys = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+  listEl.innerHTML = keys.map(m => {
+    const itemsHtml = groups[m]
+      .sort((a, b) => String(b.ev.startDate || "").localeCompare(String(a.ev.startDate || "")))
+      .map(({ ev, dInYr }) => {
+        const start = String(ev.startDate || "");
+        const end = String(ev.endDate || start);
+        const isMulti = end && end !== start;
+        const dateLabel = isMulti
+          ? `${start} – ${end.slice(5)}`
+          : start;
+        const dowLabel = isMulti
+          ? `週${getLeaveDow(start)}–週${getLeaveDow(end)}`
+          : `週${getLeaveDow(start)}`;
+        const t = ev.type === "CL" ? "CL" : "AL";
+        return `
+          <div class="leave-item">
+            <div style="display:flex;flex-direction:column;gap:3px;min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="leave-badge ${t.toLowerCase()}">${t}</span>
+                <span style="font-size:13px;font-weight:800;">${escHtml(dateLabel)}</span>
+                <span style="font-size:11px;color:var(--muted);">${escHtml(dowLabel)}</span>
+              </div>
+              <div style="font-size:12px;color:var(--muted);word-break:break-word;">${escHtml(ev.title || t)}</div>
+            </div>
+            <div style="font-size:13px;font-weight:800;white-space:nowrap;margin-left:8px;">${fmtLeaveDays(dInYr)} 日</div>
+          </div>
+        `;
+      }).join("");
+    return `<div class="leave-month-grp"><div class="leave-month-title">${escHtml(m)}</div>${itemsHtml}</div>`;
+  }).join("");
+}
+
 window.handleAndroidBack = function() {
   const modalOpen = document.getElementById("modalBackdrop").classList.contains("open");
   if (modalOpen) {
@@ -4681,6 +4966,7 @@ function renderAll() {
   renderBankTab();
   renderOtTab();
   renderSheetTab();
+  renderLeaveTab();
 }
 
 (function init() {
